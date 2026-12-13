@@ -135,18 +135,21 @@ class Api:
     def collage(self, req):
         """Birds for the collage page. Those without a picture yet are asked for one by one (collage_pick)."""
         cfg = dict(self.f.cfg, collage_hours=max(1, int(req.get("hours", 24))), collage_max=min(40, int(req.get("max", 24))))
-        now, birds = self.src.state["collage"], []
+        now, birds = self.src.state["picture"], []
         for sci, common, n, date, t in bf.collage_species(cfg):
             pic = self.picked.get(sci)
-            if pic and (now.get(sci) != pic["id"] or not self.src.usable(pic["id"])):
+            if pic and (now.get(sci) != pic["id"] or pic["id"] in self.src.state["blocked"]):
                 pic = None                       # hidden, or the frame has chosen another one
             birds.append({"sci": sci, "common": common, "count": n, "date": date, "time": t, "pic": pic})
         return {"ok": True, "birds": birds, "title": cfg.get("stats_title") or "Backyard birds"}
 
     def collage_pick(self, req):
-        """Choose a picture of one bird for the collage page (the same one as in the frame's collage) and cut it out."""
+        """Cut out a bird's current picture (the same one as on the frame) for the collage page, or choose another one."""
         sci, common = req["sci"], req.get("common", "")
-        photo, found = self.f.collage_picture(sci, common, None if req.get("again") else self.src.state["collage"].get(sci))
+        # what's on the frame stays as it is, so the page never disagrees with it
+        cur = self.f.current
+        on_frame = any(b["sci"] == sci for b in self.f.collage) if self.f.mode == "collage" else bool(cur) and cur["det"][2] == sci
+        photo, found = self.f.collage_picture(sci, common, new=bool(req.get("again")) and not on_frame)
         if not photo:
             return {"ok": False, "reason": f"No usable picture of {common or sci}."}
         f = self.src.dir / "cutouts" / f"{photo['id']}.webp"
@@ -154,9 +157,10 @@ class Api:
             b = io.BytesIO()
             bf.cut_out(found).save(b, "WEBP", quality=84)
             bf.write_file(f, b.getvalue())
-        self.src._edit(lambda st: st["collage"].__setitem__(sci, photo["id"]))
+        if self.src.state["picture"].get(sci) != photo["id"]:
+            self.src.mark_shown(sci, photo["id"], common)
         self.picked[sci] = {"id": photo["id"], "url": f"/cutout/{photo['id']}.webp", "credit": photo["credit"]}
-        return {"ok": True, "pic": self.picked[sci]}
+        return {"ok": True, "pic": self.picked[sci], "on_frame": on_frame}
 
     def favorite(self, req):
         self.src.favorite(req["sci"], req["id"], req.get("on", True))

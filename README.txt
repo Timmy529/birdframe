@@ -1,5 +1,7 @@
-BIRD FRAME v5.3
+BIRD FRAME v5.4
 ===============
+New in v5.4: each bird has one current picture, the same on its own, in the collage and on the
+Collage page.
 New in v5.3: Audubon's drawings and other old bird prints as picture sources, and a collage
 of all the birds heard lately. Both under Settings > What the frame shows.
 Colours are closer to the photo, and iNaturalist's hand-picked species photos come first.

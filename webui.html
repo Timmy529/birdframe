@@ -407,15 +407,16 @@ async function loadCollage(again){
   const n=r.birds.length,first=r.birds[0];
   $("co-latest").textContent=n?`Latest: ${first.common||first.sci}, ${when(first.date,first.time)} · ${n} bird${n>1?"s":""}`:"";
   if(!n){$("co").innerHTML=`<div class="empty">No birds heard in this time.</div>`;CO.el={};CO.laid="";$("co-msg").textContent="";$("co-credit").textContent="";return}
-  let last=0;
+  let last=0,kept=0;
   for(const[i,b]of r.birds.entries()){
     if(!b.pic||again){
       $("co-msg").textContent=`Getting pictures: ${i+1} of ${n}. New ones can take the Pi about 15 seconds each.`;
-      const p=await api("/api/collage_pick",{sci:b.sci,common:b.common,again:!!again});if(run!==CO.run)return;b.pic=p.ok?p.pic:null}
+      const p=await api("/api/collage_pick",{sci:b.sci,common:b.common,again:!!again});if(run!==CO.run)return;b.pic=p.ok?p.pic:null;kept+=!!p.on_frame}
     if(b.pic&&!CO.img[b.pic.id]){const im=new Image();im.src=b.pic.url;try{await im.decode();CO.img[b.pic.id]=im}catch(e){b.pic=null}}
     if(run!==CO.run)return;
     if(Date.now()-last>1500&&i<n-1&&!Object.keys(CO.el).length||Date.now()-last>6000){last=Date.now();arrange()}}
   $("co-msg").textContent="";arrange();
+  if(again&&kept)flash("co-msg",`${kept<n?"Birds that are on the frame now":"These birds are on the frame now, so they"} keep the same picture here. To change ${kept<n?"those":"them"}, use the Frame tab.`,true);
 }
 function arrange(force){
   const box=$("co"),birds=CO.birds.filter(b=>b.pic&&CO.img[b.pic.id]),W=box.clientWidth,H=box.clientHeight;if(!birds.length||!W)return;

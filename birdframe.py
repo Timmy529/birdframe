@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-birdframe.py v5.3 - BirdNET-Pi e-ink picture frame.
+birdframe.py v5.4 - BirdNET-Pi e-ink picture frame.
 
 Every time BirdNET-Pi hears a bird, the frame pulls a fresh, openly licensed
 Wikipedia or iNaturalist photo of that species, cuts the bird out onto white "paper",
@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 log = logging.getLogger("birdframe")
-VERSION = "5.3"
+VERSION = "5.4"
 
 DEFAULTS = {
     "display": "auto",               # auto | inky | waveshare | none
@@ -372,10 +372,13 @@ class PhotoSource:
         self.state = json.loads(self.state_file.read_text(encoding="utf-8")) if self.state_file.exists() else {}
         st = self.state
         st["blocked"] = [str(x) for x in st.get("blocked", [])]
-        for k in ("rejected", "favorites", "shown", "custom", "names", "blocked_sci", "collage"):
+        for k in ("rejected", "favorites", "shown", "custom", "names", "blocked_sci"):
             st.setdefault(k, {})
         st.setdefault("allowed", [])
         st["shown"] = {s: [str(x) for x in v] for s, v in st["shown"].items()}
+        # each bird's current picture: the same on its own, in the collage and on the collage page
+        st.setdefault("picture", {s: v[-1] for s, v in st["shown"].items() if v})
+        st.pop("collage", None)                  # 5.3 chose separate ones for the collage
         self.lock = threading.RLock()
 
     def _save(self):
@@ -610,6 +613,14 @@ class PhotoSource:
         return next((p for get in (lambda: self.cached_pool(sci), lambda: self.pool(sci, common))
                      for p in get() if p["id"] == pid), None)
 
+    def picture(self, sci, common=""):
+        """The bird's current picture, or None if it has none yet or it was hidden."""
+        with self.lock:
+            pid = self.state["picture"].get(sci)
+            if not pid or pid in self.state["blocked"]:
+                return None
+        return self.find(sci, pid, common)
+
     # --------------------------------------------------------- state edits
     def _edit(self, fn):
         with self.lock:
@@ -623,6 +634,7 @@ class PhotoSource:
         def f(st):
             lst = [x for x in st["shown"].get(sci, []) if x != pid] + [pid]
             st["shown"][sci] = lst[-30:]
+            st["picture"][sci] = pid
         self._edit(f)
 
     def block(self, pid, on=True, sci=None):
@@ -1467,21 +1479,18 @@ class Frame:
             self._remember()
         self.prefetch(sci, common)               # next picture of this bird, ready for skip
 
-    def collage_picture(self, sci, common, keep=None):
-        """A picture of one bird for the collage: `keep` if it's still usable, else a fresh one. (photo, analysis)"""
+    def collage_picture(self, sci, common, new=False):
+        """A bird's current picture for the collage, or another one if it has none or new=True. (photo, analysis)"""
         allowed, why = set(self.src.state["allowed"]), " (for the collage)"
-        tries = [self.src.find(sci, keep, common)] if keep and self.src.usable(keep) else []
-        if not any(tries):
-            now = self.src.state["collage"].get(sci)
-            tries = sorted(self.src.candidates(sci, common), key=lambda p: p["id"] == now)[:4]
-        for photo in tries:
+        current = None if new else self.src.picture(sci, common)
+        for photo in [current] if current else self.src.candidates(sci, common)[:4]:
             try:
                 found = self.analyse(photo, why=why)
             except Exception as e:
                 log.warning("photo %s%s failed: %s", photo["id"], why, e)
                 continue
             problem = "no bird found" if found is None else problem_with(found, self.cfg)
-            if found is None or (problem and photo["id"] not in allowed and not photo.get("custom")):
+            if found is None or (problem and not current and photo["id"] not in allowed and not photo.get("custom")):
                 log.info("photo %s%s: not used, %s", photo["id"], why, problem)
                 self.src.reject(photo["id"], problem)
                 continue
@@ -1499,19 +1508,16 @@ class Frame:
                 log.info(self.note)
                 return
             log.info("making a collage of %d birds: %s", len(species), ", ".join(c or s for s, c, *_ in species))
-            picks, birds = dict(self.src.state["collage"]), []
+            birds = []
             for sci, common, n, date, t in species:
                 try:
-                    photo, found = self.collage_picture(sci, common, None if fresh or sci == heard else picks.get(sci))
+                    photo, found = self.collage_picture(sci, common, new=fresh or sci == heard)
                 except Exception as e:
                     log.warning("no picture of %s: %s", common or sci, e)
                     continue
                 if not photo:
                     log.warning("no usable picture of %s; leaving it out", common or sci)
                     continue
-                if picks.get(sci) != photo["id"]:
-                    picks[sci] = photo["id"]
-                    self.src.mark_shown(sci, photo["id"], common)
                 birds.append({"sci": sci, "common": common, "count": n, "photo": photo, "found": found})
             if not birds:
                 self.note = "Couldn't get pictures for the collage."
@@ -1524,7 +1530,9 @@ class Frame:
                 page = collage.render(birds, self.cfg, f"{latest}  \u00b7  {len(birds)} bird{'s' * (len(birds) > 1)} in {span}")
                 log.info("collage arranged and drawn in %.1fs (%.1fs in all); %s", time.time() - t1, time.time() - t0, memory_text())
             self.panel.show(page)
-            self.src._edit(lambda st: st.__setitem__("collage", picks))
+            for x in birds:
+                if self.src.state["picture"].get(x["sci"]) != x["photo"]["id"]:
+                    self.src.mark_shown(x["sci"], x["photo"]["id"], x["common"])
             sci, common, n, date, t = species[0]
             self.collage = [{"sci": x["sci"], "common": x["common"], "count": x["count"], "credit": x["photo"]["credit"],
                              "id": x["photo"]["id"]} for x in birds]
@@ -1608,7 +1616,8 @@ class Frame:
         elif kind == "new":                      # just a different photo
             self.draw(self.current["det"])
         elif kind in ("redraw", "back"):         # same photo (new settings, star, or back from stats)
-            self.draw(self.current["det"], self.current["photo"])
+            sci, common = self.current["det"][2:4]
+            self.draw(self.current["det"], self.current["photo"] or self.src.picture(sci, common))
         elif kind == "prev":
             try:
                 sp = recent_species(self.cfg)
@@ -1616,11 +1625,12 @@ class Frame:
                 sp = []
             if sp:
                 self._back = (self._back + 1) % len(sp)
-                self.draw(sp[self._back])
+                det = sp[self._back]
+                self.draw(det, self.src.picture(det[2], det[3]))
         elif kind == "show":                     # ("show", sci, common, photo_id or None, time)
             _, sci, common, pid, t = ev
             det = (dt.date.today().isoformat(), t or "", sci, common, 1.0)
-            photo = self.src.find(sci, pid, common) if pid else None
+            photo = self.src.find(sci, pid, common) if pid else self.src.picture(sci, common)
             self.draw(det, photo)
 
     def request(self, *ev):
@@ -1645,8 +1655,8 @@ class Frame:
         if "licenses" in changes or "pool_size" in changes:
             for f in (self.src.dir / "pools" / "inaturalist").glob("*.json"):
                 f.unlink()
-        if "photo_sources" in changes:           # the collage should use the new sources too
-            self.src._edit(lambda st: st["collage"].clear())
+        if "photo_sources" in changes:           # every bird gets a picture from the new sources
+            self.src._edit(lambda st: st["picture"].clear())
         self.prefetched.clear()
         return sorted(changes)
 
