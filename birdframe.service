@@ -1,0 +1,16 @@
+# Copy to /etc/systemd/system/birdframe.service, replace YOURUSER, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now birdframe
+[Unit]
+Description=BirdNET e-ink picture frame
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOURUSER
+WorkingDirectory=/home/YOURUSER/birdframe
+ExecStart=/home/YOURUSER/birdframe/.venv/bin/python /home/YOURUSER/birdframe/birdframe.py
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

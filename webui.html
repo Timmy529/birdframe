@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
+<title>Bird frame</title>
+<style>
+:root{--paper:#f3efe6;--card:#fffdf8;--ink:#23201b;--muted:#6f685c;--line:#e0d9cb;--accent:#8a3324;--accent2:#2f5d62;--mat:#3b342c;--gold:#c08a1e}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.sci{font-family:Georgia,"Times New Roman",serif;font-style:italic}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px 0;padding-top:max(10px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:baseline;gap:10px;max-width:960px;margin:0 auto}
+.brand h1{font:italic 600 22px Georgia,serif;margin:0}
+.brand small{color:var(--muted)}
+nav{display:flex;gap:4px;max-width:960px;margin:8px auto 0}
+nav button{flex:1;border:0;background:none;padding:10px 2px 12px;font:600 15px system-ui,sans-serif;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
+nav button.on{color:var(--ink);border-color:var(--accent)}
+main{max-width:960px;margin:0 auto;padding:16px 16px 80px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:2px 0 10px}
+button.b{font:600 15px system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer;min-height:44px}
+button.b:disabled{opacity:.45;cursor:default}
+button.p{background:var(--accent);border-color:var(--accent);color:#fff}
+button.s{background:var(--accent2);border-color:var(--accent2);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.grow{flex:1 1 140px}
+.muted{color:var(--muted)}.small{font-size:13px}
+.msg{min-height:20px;font-size:14px;color:var(--accent);margin-top:8px}
+/* frame */
+.frame-wrap{display:grid;grid-template-columns:minmax(0,360px) 1fr;gap:18px;align-items:start}
+.mat{background:var(--mat);border-radius:10px;padding:18px;display:flex;justify-content:center}
+.mat img{display:block;max-width:100%;max-height:70vh;box-shadow:0 3px 14px #0007;image-rendering:pixelated;background:#ecece6}
+.mat .empty{color:#d8d0c0;padding:60px 10px;text-align:center}
+.now .common{font-size:22px;font-weight:650;margin:0}
+.now .sci{font-size:19px;margin:2px 0 6px}
+.now .credit{font-size:13px;color:var(--muted)}
+.fav-on{color:var(--gold)}
+@media (max-width:700px){.frame-wrap{grid-template-columns:1fr}.mat{padding:12px}.mat img{max-height:62vh}}
+/* lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.list li:last-child{border-bottom:0}
+.list .names{flex:1;min-width:0}
+.list .names b{display:block;font-weight:600}
+.list .names .sci{font-size:14px;color:var(--muted)}
+.list .meta{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+input[type=text],input[type=search],input[type=password],input[type=time],textarea,select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:110px}
+/* species grid */
+.back{background:none;border:0;color:var(--accent2);font:600 15px system-ui,sans-serif;padding:4px 0 10px;cursor:pointer}
+.sp-title .common{font-size:24px;font-weight:650;margin:0}
+.sp-title .sci{font-size:19px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.tile{position:relative;border-radius:10px;overflow:hidden;background:#ddd5c6;aspect-ratio:1;cursor:pointer;border:0;padding:0}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile .badge{position:absolute;left:6px;top:6px;background:#fffdf8e6;border-radius:8px;padding:2px 7px;font-size:12px;font-weight:600}
+.tile .star{position:absolute;right:6px;top:4px;font-size:22px;color:var(--gold);text-shadow:0 1px 3px #0008}
+.tile.dim img{opacity:.38;filter:grayscale(.7)}
+.uploader{display:none;margin-top:12px}
+.seg{display:flex;background:#ece6d9;border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:9px;font:600 15px system-ui,sans-serif;color:var(--muted);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}
+.gtile{display:flex;flex-direction:column;gap:4px}
+.gtile .cap{font-size:13px;line-height:1.25;min-height:2.5em}
+.gtile .cap b{font-weight:600;display:block}
+.tile .x{position:absolute;right:6px;bottom:6px;width:34px;height:34px;border-radius:50%;border:0;background:#fffdf8ee;font-size:18px;cursor:pointer;box-shadow:0 1px 4px #0005}
+.sec-row{cursor:default!important}
+.sec-row input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.sec-row .arr{border:1px solid var(--line);background:#fff;border-radius:8px;width:36px;height:36px;font-size:16px;cursor:pointer}
+.sec-row .arr:disabled{opacity:.3}
+.uploader img{max-width:160px;border-radius:8px;display:block;margin-bottom:8px}
+/* sheet */
+.sheet{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.sheet .box{background:var(--card);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+@media (min-width:700px){.sheet{align-items:center}.sheet .box{border-radius:16px}}
+.sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:600px){.sheet .cols{grid-template-columns:1fr}}
+.sheet .mat{min-height:240px;align-items:center}
+.sheet .orig img,#set-orig img{width:100%;border-radius:8px;display:block}
+.close{float:right;background:none;border:0;font-size:28px;line-height:1;cursor:pointer;color:var(--muted)}
+.warn{background:#fbeee3;border:1px solid #ecc9ad;border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid #d8d0c0;border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+/* settings */
+.set-wrap{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+@media (max-width:800px){.set-wrap{grid-template-columns:1fr}}
+.set-preview{position:sticky;top:120px}
+.field{margin:12px 0}
+.field label{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:4px}
+.field label span{color:var(--muted);font-variant-numeric:tabular-nums}
+.field .hint{font-size:13px;color:var(--muted);margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.check{display:flex;align-items:center;gap:8px;margin:4px 0}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.savebar{position:sticky;bottom:0;background:var(--paper);padding:10px 0;border-top:1px solid var(--line)}
+@media (max-width:800px){
+ .savebar{padding:8px 0 max(8px,env(safe-area-inset-bottom))}
+ .savebar .row{flex-wrap:nowrap}.savebar .b{min-height:40px;padding:8px 10px;font-size:14px}
+ .savebar .msg{margin-top:4px;min-height:0}
+ /* mini preview that floats over the sliders; tap to enlarge */
+ .set-preview{position:fixed;top:auto;right:10px;bottom:84px;width:112px;padding:6px;z-index:6;box-shadow:0 4px 18px #0004;cursor:zoom-in;transition:width .2s}
+ .set-preview.big{width:min(300px,80vw);cursor:zoom-out}
+ .set-preview h2,.set-preview .row,.set-preview #set-info,.set-preview #st-info,.set-preview:not(.big) #set-orig{display:none}
+ .set-preview .mat{padding:5px;border-radius:6px}.set-preview .mat .empty{padding:14px 2px;font-size:11px}
+ #set-groups{padding-bottom:20px}
+}
+</style></head>
+<body>
+<header>
+ <div class="brand"><h1>Bird frame</h1><small id="disp"></small></div>
+ <nav><button data-v="frame" class="on">Frame</button><button data-v="birds">Birds</button><button data-v="photos">Photos</button><button data-v="stats">Stats</button><button data-v="settings">Settings</button></nav>
+</header>
+<main>
+
+<!-- FRAME -->
+<section class="view on" id="v-frame">
+ <div class="card frame-wrap">
+  <div class="mat" id="matbox"><div class="empty">Nothing on the frame yet.<br>It changes when BirdNET-Pi hears a bird.</div></div>
+  <div class="now">
+   <div id="nowtext"></div>
+   <div class="row" style="margin-top:14px">
+    <button class="b grow" id="a-new">Next photo</button>
+    <button class="b grow" id="a-fav">☆ Favourite</button>
+    <button class="b grow" id="a-skip">Skip (hide photo)</button>
+    <button class="b grow" id="a-stats">Stats</button>
+   </div>
+   <p class="small muted" style="margin:8px 0 0">Same as the frame's buttons. <a href="#" id="a-prev">Previous bird</a></p>
+   <div class="msg" id="a-msg"></div>
+   <p class="small muted" id="nowstatus"></p>
+  </div>
+ </div>
+ <div class="card"><h2>Heard recently</h2><ul class="list" id="recent"></ul></div>
+</section>
+
+<!-- BIRDS -->
+<section class="view" id="v-birds">
+ <div id="birdlist">
+  <div class="card">
+   <input type="search" id="q" placeholder="Find a bird (any species)" autocomplete="off">
+   <ul class="list" id="results" style="margin-top:6px"></ul>
+  </div>
+  <div class="card"><h2>Heard here</h2><ul class="list" id="heard"></ul><p class="small muted" id="heardnote"></p></div>
+ </div>
+ <div id="species" style="display:none">
+  <button class="back" id="sp-back">‹ All birds</button>
+  <div class="card">
+   <div class="sp-title"><p class="common" id="sp-common"></p><div class="sci" id="sp-sci"></div></div>
+   <div class="row" style="margin-top:12px">
+    <button class="b p grow" id="sp-show">Show on the frame</button>
+    <button class="b grow" id="sp-add">Add your own photo</button>
+    <input type="file" id="sp-file" accept="image/*" hidden>
+   </div>
+   <div class="uploader" id="uploader">
+    <img id="up-img" alt="">
+    <input type="text" id="up-credit" placeholder="Who took it? (shown on the frame, optional)">
+    <div class="row" style="margin-top:8px"><button class="b s" id="up-go">Add photo</button><button class="b" id="up-cancel">Cancel</button></div>
+   </div>
+   <div class="msg" id="sp-msg"></div>
+   <p class="small muted">Tap a photo to preview it on the frame, favourite it, or hide it. ★ = favourite. Favourites are shown more often.</p>
+  </div>
+  <div class="grid" id="grid"></div>
+ </div>
+</section>
+
+<!-- PHOTOS -->
+<section class="view" id="v-photos">
+ <div class="card">
+  <div class="seg" id="g-seg"><button data-k="favorites" class="on">★ Favourites <span id="g-nf"></span></button><button data-k="hidden">Hidden <span id="g-nh"></span></button></div>
+  <p class="small muted" id="g-hint" style="margin:10px 0 0"></p>
+  <div class="row" style="margin-top:10px"><button class="b" id="g-add">Add photos…</button></div>
+ </div>
+ <div class="grid" id="g-grid"></div>
+</section>
+
+<!-- STATS -->
+<section class="view" id="v-stats">
+ <div class="set-wrap">
+  <div>
+   <div class="card"><h2>What the stats page shows</h2>
+    <p class="small muted" style="margin-top:0">Tick what to show; the arrows change the order. Anything that doesn't fit on the panel is left off.</p>
+    <ul class="list" id="st-sections"></ul><div class="warn" id="st-fit" style="display:none"></div></div>
+   <div class="card"><h2>Details</h2>
+    <div class="field"><label for="st-title">Title</label><input type="text" id="st-title" maxlength="40"></div>
+    <div class="field"><label for="st-period">"Most heard" covers</label><select id="st-period">
+     <option value="today">Today</option><option value="7d">The last 7 days</option><option value="30d">The last 30 days</option><option value="year">This year</option><option value="all">All time</option></select></div>
+    <div class="field"><label for="st-n">How many birds in the lists<span id="st-nv"></span></label><input type="range" id="st-n" min="3" max="8" step="1"></div>
+    <div class="field"><label for="st-ret">Go back to the bird after<span id="st-retv"></span></label><input type="range" id="st-ret" min="0" max="120" step="5"><div class="hint">At 0 it stays until a button is pressed or a new bird is heard.</div></div>
+   </div>
+  </div>
+  <div class="card set-preview" id="st-prevcard">
+   <h2>Stats page preview</h2>
+   <div class="mat" id="st-mat"><div class="empty small"><span class="spin"></span>Loading…</div></div>
+   <div class="small muted" id="st-info" style="margin-top:6px"></div>
+  </div>
+ </div>
+ <div class="savebar"><div class="row">
+  <button class="b p grow" id="st-save-show">Save &amp; show on frame</button>
+  <button class="b grow" id="st-save">Save</button>
+ </div><div class="msg" id="st-msg"></div></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+ <div class="set-wrap">
+  <div id="set-groups"></div>
+  <div class="card set-preview">
+   <h2>Preview</h2>
+   <div class="mat" id="set-mat"><div class="empty small">Preview uses the photo on the frame now.</div></div>
+   <div class="small muted" id="set-info" style="margin-top:6px"></div>
+   <div class="orig" id="set-orig" style="margin-top:10px"></div>
+   <div class="row" style="margin-top:10px"><button class="b grow" id="set-prev">Preview changes</button></div>
+  </div>
+ </div>
+ <div class="savebar"><div class="row">
+  <button class="b p grow" id="set-save-draw">Save &amp; update frame</button>
+  <button class="b grow" id="set-save">Save</button>
+  <button class="b grow" id="set-reset">Undo</button>
+ </div><div class="msg" id="set-msg"></div></div>
+</section>
+</main>
+
+<!-- PHOTO SHEET -->
+<div class="sheet" id="sheet"><div class="box">
+ <button class="close" id="sh-close" aria-label="Close">×</button>
+ <h2 id="sh-title">Photo</h2>
+ <div class="cols">
+  <div><div class="mat" id="sh-mat"></div><div class="small muted" id="sh-info" style="margin-top:6px"></div></div>
+  <div>
+   <div class="orig"><img id="sh-orig" alt="Original photo"></div>
+   <p class="small muted" id="sh-credit"></p>
+   <div id="sh-warn"></div>
+   <div class="row">
+    <button class="b p grow" id="sh-show">Show on the frame now</button>
+    <button class="b grow" id="sh-fav">☆ Favourite</button>
+    <button class="b grow" id="sh-hide">Hide this photo</button>
+    <button class="b grow" id="sh-del" style="display:none">Delete photo</button>
+   </div>
+   <div class="msg" id="sh-msg"></div>
+  </div>
+ </div>
+</div></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok&&j.ok===undefined)j={ok:false,reason:"Request failed ("+r.status+")"};
+  return j;
+}
+function flash(id,text,ok){const e=$(id);e.style.color=ok?"var(--accent2)":"var(--accent)";e.textContent=text||"";if(text)setTimeout(()=>{if(e.textContent===text)e.textContent=""},8000)}
+function ago(ts){const s=Math.round(Date.now()/1000-ts);if(s<90)return"just now";if(s<5400)return Math.round(s/60)+" min ago";return Math.round(s/3600)+" h ago"}
+function nice(t){if(!t)return"";const[h,m]=t.split(":");const H=+h;return((H%12)||12)+":"+m+(H<12?" AM":" PM")}
+function when(d,t){const today=new Date().toISOString().slice(0,10);return(d===today?"today ":d+" ")+nice(t)}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.v));
+function tab(v){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
+  if(v==="settings"&&!setBuilt)loadSettings();
+  if(v==="photos")loadGallery();
+  if(v==="stats")loadStats();
+  scrollTo(0,0)}
+
+/* ---------- frame ---------- */
+let ST=null,lastRefresh=null,pollUntil=0;
+async function status(){
+  const s=await api("/api/status");if(!s||s.display===undefined)return;ST=s;
+  $("disp").textContent=s.display==="none"?"simulation (no panel connected)":"";
+  const n=s.showing;
+  if(n){
+    if(lastRefresh!==s.last_refresh){$("matbox").innerHTML=`<img src="/frame.png?t=${s.last_refresh}" alt="What the frame shows">`;lastRefresh=s.last_refresh}
+    $("nowtext").innerHTML=`<p class="common">${esc(n.common)}</p><div class="sci">${esc(n.sci)}</div>
+      <div class="small muted">${n.heard?"Heard "+esc(n.heard)+" · ":""}on the frame since ${ago(n.since)}</div>
+      <div class="credit">${esc(n.credit)}</div>`;
+    $("a-fav").textContent=n.favorite?"★ Favourite":"☆ Favourite";$("a-fav").classList.toggle("fav-on",n.favorite);
+  }
+  if(s.mode==="stats"&&lastRefresh!==s.last_refresh+"s"){$("matbox").innerHTML=`<img src="/frame.png?t=${s.last_refresh}" alt="Stats page">`;lastRefresh=s.last_refresh+"s"}
+  $("a-stats").textContent=s.mode==="stats"?"Back to the bird":"Stats";
+  ["a-new","a-skip"].forEach(id=>$(id).disabled=!n);$("a-fav").disabled=!n||s.mode==="stats";
+  let st=[];
+  if(s.quiet)st.push("Quiet hours: the picture won't change until they end.");
+  else if(n&&s.next_auto>0)st.push(`Next automatic change possible in ${Math.ceil(s.next_auto/60)} min.`);
+  if(s.restart_needed)st.push("Some saved settings take effect after the frame restarts (unplug and plug back in, or run: sudo systemctl restart birdframe).");
+  if(s.pending)st.push("A change is waiting for the panel to finish its last refresh.");
+  if(s.note)st.push(s.note);
+  $("nowstatus").textContent=st.join(" ");
+  renderHeard(s);
+}
+function renderHeard(s){
+  const items=s.species||[];
+  const row=x=>`<li data-sci="${esc(x.sci)}" data-common="${esc(x.common)}" data-time="${esc(x.time)}"><div class="names"><b>${esc(x.common)}</b><span class="sci">${esc(x.sci)}</span></div><div class="meta">${when(x.date,x.time)}<br>${x.count} time${x.count==1?"":"s"}</div></li>`;
+  $("recent").innerHTML=items.slice(0,8).map(row).join("")||`<li class="muted">${s.db?"No birds heard yet.":"BirdNET-Pi's list of birds isn't available here."}</li>`;
+  $("heard").innerHTML=items.map(row).join("");
+  $("heardnote").textContent=s.db?"":"BirdNET-Pi's database wasn't found, so only search works here.";
+  document.querySelectorAll("#recent li[data-sci],#heard li[data-sci]").forEach(li=>li.onclick=()=>openSpecies(li.dataset.sci,li.dataset.common,li.dataset.time));
+  filterHeard();
+}
+function filterHeard(){const q=$("q").value.trim().toLowerCase();
+  document.querySelectorAll("#heard li[data-sci]").forEach(li=>li.style.display=!q||li.textContent.toLowerCase().includes(q)?"":"none")}
+async function act(name,extra){
+  const r=await api("/api/action",Object.assign({name},extra||{}));
+  if(!r.ok){flash("a-msg",r.reason||"That didn't work.");return}
+  flash("a-msg",(r.reason?r.reason+" ":"")+"The panel takes about 30 seconds to change.",true);
+  pollUntil=Date.now()+150000;setTimeout(status,800);
+}
+$("a-new").onclick=()=>act("next");
+$("a-skip").onclick=()=>{if(confirm("Hide this photo for good and show a different one?"))act("skip")};
+$("a-stats").onclick=()=>act("stats");
+$("a-prev").onclick=e=>{e.preventDefault();act("prev")};
+$("a-fav").onclick=()=>act("favorite",{on:!(ST&&ST.showing&&ST.showing.favorite)});
+let tick=0;
+setInterval(()=>{tick++;if(Date.now()<pollUntil||(document.visibilityState==="visible"&&tick%8===0))status()},4000);
+status();
+
+/* ---------- birds ---------- */
+let SP=null,qTimer=null;
+$("q").addEventListener("input",()=>{
+  clearTimeout(qTimer);const q=$("q").value.trim().toLowerCase();filterHeard();
+  if(q.length<3){$("results").innerHTML="";return}
+  qTimer=setTimeout(async()=>{const r=await api("/api/search",{q});
+    $("results").innerHTML=(r.results||[]).map(t=>`<li data-sci="${esc(t.sci)}" data-common="${esc(t.common)}"><div class="names"><b>${esc(t.common||t.sci)}</b><span class="sci">${esc(t.sci)}</span></div></li>`).join("");
+    document.querySelectorAll("#results li").forEach(li=>li.onclick=()=>openSpecies(li.dataset.sci,li.dataset.common,""))},400)});
+$("sp-back").onclick=()=>{$("species").style.display="none";$("birdlist").style.display=""};
+async function openSpecies(sci,common,time){
+  tab("birds");SP={sci,common,time:time||""};
+  $("birdlist").style.display="none";$("species").style.display="";
+  $("sp-common").textContent=common||sci;$("sp-sci").textContent=sci;
+  $("grid").innerHTML=`<p class="muted"><span class="spin"></span>Loading photos…</p>`;
+  await loadGrid();
+}
+async function loadGrid(){
+  const r=await api("/api/species",{sci:SP.sci,common:SP.common});
+  if(!r.photos){$("grid").innerHTML=`<p class="muted">${esc(r.reason||"Couldn't load photos.")}</p>`;return}
+  SP.photos=r.photos;
+  $("grid").innerHTML=r.photos.map((p,i)=>{
+    const badge=p.hidden?"Hidden":p.skipped?"Auto-skipped":p.custom?"Yours":"";
+    return `<button class="tile ${p.hidden||p.skipped?"dim":""}" data-i="${i}"><img loading="lazy" src="${esc(p.thumb)}" alt="">${badge?`<span class="badge">${badge}</span>`:""}${p.favorite?`<span class="star">★</span>`:""}</button>`}).join("")||`<p class="muted">No openly licensed photos found. You can add your own.</p>`;
+  document.querySelectorAll(".tile").forEach(t=>t.onclick=()=>openPhoto(SP.photos[+t.dataset.i]));
+}
+$("sp-show").onclick=async()=>{const r=await api("/api/show",{sci:SP.sci,common:SP.common,time:SP.time});
+  flash("sp-msg",r.ok?"Sent to the frame. It takes about 30 seconds to change.":r.reason,r.ok);if(r.ok)pollUntil=Date.now()+120000};
+/* upload */
+let upData=null;
+$("sp-add").onclick=()=>$("sp-file").click();
+$("sp-file").onchange=()=>{const f=$("sp-file").files[0];if(!f)return;const img=new Image();
+  img.onload=()=>{const k=Math.min(1,2000/Math.max(img.width,img.height));const c=document.createElement("canvas");
+    c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    upData=c.toDataURL("image/jpeg",0.9);$("up-img").src=upData;$("uploader").style.display="block";URL.revokeObjectURL(img.src)};
+  img.src=URL.createObjectURL(f)};
+$("up-cancel").onclick=()=>{$("uploader").style.display="none";upData=null;$("sp-file").value=""};
+$("up-go").onclick=async()=>{if(!upData)return;$("up-go").disabled=true;
+  const r=await api("/api/upload",{sci:SP.sci,common:SP.common,data:upData,credit:$("up-credit").value});
+  $("up-go").disabled=false;$("up-cancel").onclick();
+  flash("sp-msg",r.ok?"Added, and marked as a favourite.":r.reason,r.ok);loadGrid()};
+
+/* ---------- photo sheet ---------- */
+let PH=null;
+function openPhoto(p){PH=p;$("sheet").classList.add("on");$("sh-title").textContent=(SP.common||SP.sci);
+  $("sh-orig").src=p.thumb;$("sh-credit").innerHTML=esc(p.credit)+(p.page?` · <a href="${esc(p.page)}" target="_blank" rel="noopener">photo page</a>`:"");
+  sheetButtons();$("sh-msg").textContent="";$("sh-warn").innerHTML="";$("sh-info").textContent="";
+  $("sh-mat").innerHTML=`<div class="empty"><span class="spin"></span>Making a preview…<br><span class="small">takes a few seconds on the Pi</span></div>`;
+  api("/api/preview",{sci:SP.sci,common:SP.common,id:p.id}).then(r=>{if(PH!==p)return;
+    if(!r.ok){$("sh-mat").innerHTML=`<div class="empty">${esc(r.reason)}</div>`;return}
+    $("sh-mat").innerHTML=`<img src="${r.frame}" alt="Preview on the frame">`;
+    $("sh-info").textContent=`Preview, as the frame would show it (${r.seconds}s)`;
+    if(r.info.would_skip&&!p.allowed&&!p.custom){
+      $("sh-warn").innerHTML=`<div class="warn">The frame skips this photo automatically: ${esc(r.info.would_skip)}.<div class="row" style="margin-top:8px"><button class="b" id="sh-allow">Allow it anyway</button></div></div>`;
+      $("sh-allow").onclick=()=>edit("/api/allow",{id:p.id,on:true},"allowed",true,"Allowed. It can be shown now.")}})}
+function sheetButtons(){const p=PH;$("sh-fav").textContent=p.favorite?"★ Favourite":"☆ Favourite";$("sh-fav").classList.toggle("fav-on",p.favorite);
+  $("sh-hide").textContent=p.hidden?"Unhide":"Hide this photo";$("sh-del").style.display=p.custom?"":"none"}
+async function edit(path,body,key,val,text){const r=await api(path,Object.assign({sci:SP.sci},body));
+  if(r.ok){PH[key]=val;if(key==="allowed")$("sh-warn").innerHTML="";sheetButtons();refreshViews()}
+  flash("sh-msg",r.ok?text:r.reason,r.ok)}
+$("sh-fav").onclick=()=>edit("/api/favorite",{id:PH.id,on:!PH.favorite},"favorite",!PH.favorite,!PH.favorite?"Favourite: shown more often.":"No longer a favourite.");
+$("sh-hide").onclick=()=>edit("/api/hide",{id:PH.id,on:!PH.hidden},"hidden",!PH.hidden,!PH.hidden?"Hidden: the frame won't use it.":"Unhidden.");
+$("sh-del").onclick=async()=>{if(!confirm("Delete this photo?"))return;const r=await api("/api/remove",{sci:SP.sci,id:PH.id});if(r.ok){closeSheet();refreshViews()}else flash("sh-msg",r.reason)};
+function refreshViews(){if($("v-photos").classList.contains("on"))loadGallery();else if(SP&&SP.photos)loadGrid()}
+
+/* ---------- photos: favourites and hidden, across all birds ---------- */
+let GK="favorites";
+document.querySelectorAll("#g-seg button").forEach(b=>b.onclick=()=>{GK=b.dataset.k;
+  document.querySelectorAll("#g-seg button").forEach(x=>x.classList.toggle("on",x===b));loadGallery()});
+$("g-add").onclick=()=>{tab("birds");$("sp-back").onclick();$("q").focus()};
+async function loadGallery(){
+  $("g-hint").textContent=GK==="favorites"?"Favourites are shown more often. Tap ✕ to remove one; add more from any bird's page.":"Hidden photos are never shown. Tap ↺ to let one back in.";
+  const r=await api("/api/gallery",{kind:GK});if(!r.photos){$("g-grid").innerHTML=`<p class="muted">${esc(r.reason||"Couldn't load.")}</p>`;return}
+  $("g-nf").textContent=r.counts.favorites?`(${r.counts.favorites})`:"";$("g-nh").textContent=r.counts.hidden?`(${r.counts.hidden})`:"";
+  GP=r.photos;
+  $("g-grid").innerHTML=r.photos.map((p,i)=>`<div class="gtile"><div class="tile" data-i="${i}" role="button" tabindex="0"><img loading="lazy" src="${esc(p.thumb)}" alt="">${p.custom?`<span class="badge">Yours</span>`:""}<button class="x" data-i="${i}" title="${GK==="favorites"?"Remove from favourites":"Unhide"}">${GK==="favorites"?"✕":"↺"}</button></div><div class="cap"><b>${esc(p.common||p.sci)}</b><span class="sci muted">${esc(p.sci)}</span></div></div>`).join("")
+    ||`<p class="muted">${GK==="favorites"?"No favourites yet. Press ★ on the frame, or open a bird and tap a photo.":"Nothing hidden."}</p>`;
+  document.querySelectorAll("#g-grid .tile").forEach(t=>t.onclick=()=>{const p=GP[+t.dataset.i];SP={sci:p.sci,common:p.common,time:""};openPhoto(p)});
+  document.querySelectorAll("#g-grid .x").forEach(b=>b.onclick=async e=>{e.stopPropagation();const p=GP[+b.dataset.i];
+    await api(GK==="favorites"?"/api/favorite":"/api/hide",{sci:p.sci,id:p.id,on:false});loadGallery()});
+}
+let GP=[];
+
+/* ---------- stats page ---------- */
+let STS=null,stTimer=null;
+async function loadStats(){if(!SET)SET=await api("/api/settings");
+  STS={sections:[...SET.stats_sections],meta:SET._sections};
+  $("st-title").value=SET.stats_title;$("st-period").value=SET.stats_period;$("st-n").value=SET.stats_top_n;$("st-ret").value=SET.stats_return_minutes;
+  drawSections();stLabels();stPreview()}
+function drawSections(){
+  const on=STS.sections, rest=STS.meta.map(m=>m[0]).filter(k=>!on.includes(k));
+  const order=[...on,...rest], meta=Object.fromEntries(STS.meta.map(m=>[m[0],m]));
+  $("st-sections").innerHTML=order.map((k,i)=>{const m=meta[k],c=on.includes(k);return `<li class="sec-row"><input type="checkbox" data-k="${k}" ${c?"checked":""} aria-label="${esc(m[1])}"><div class="names"><b>${esc(m[1])}</b><span class="small muted">${esc(m[2])}</span></div>${c?`<button class="arr" data-k="${k}" data-d="-1" ${i===0?"disabled":""} aria-label="Move up">↑</button><button class="arr" data-k="${k}" data-d="1" ${i===on.length-1?"disabled":""} aria-label="Move down">↓</button>`:""}</li>`}).join("");
+  document.querySelectorAll("#st-sections input").forEach(cb=>cb.onchange=()=>{const k=cb.dataset.k;
+    STS.sections=cb.checked?[...STS.sections,k]:STS.sections.filter(x=>x!==k);drawSections();stDirty()});
+  document.querySelectorAll("#st-sections .arr").forEach(b=>b.onclick=()=>{const a=STS.sections,i=a.indexOf(b.dataset.k),j=i+ +b.dataset.d;
+    if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];drawSections();stDirty()});
+}
+function stLabels(){$("st-nv").textContent=$("st-n").value;const r=+$("st-ret").value;$("st-retv").textContent=r?r+" min":"stay";}
+function stCollect(){return{stats_sections:STS.sections,stats_title:$("st-title").value.trim()||"Backyard birds",stats_period:$("st-period").value,stats_top_n:+$("st-n").value,stats_return_minutes:+$("st-ret").value}}
+function stDirty(){stLabels();flash("st-msg","Not saved yet.");clearTimeout(stTimer);stTimer=setTimeout(stPreview,600)}
+["st-title","st-period","st-n","st-ret"].forEach(id=>$(id).addEventListener("input",stDirty));
+async function stPreview(){const r=await api("/api/stats_preview",{settings:stCollect()});
+  if(!r.ok){$("st-mat").innerHTML=`<div class="empty small">${esc(r.reason)}</div>`;return}
+  $("st-mat").innerHTML=`<img src="${r.image}" alt="Stats page preview">`;
+  const t=r.skipped.length?`Didn't fit on the panel: ${r.skipped.join(", ")}. Untick something above it, or move it up.`:"Everything fits.";
+  $("st-info").textContent=t;$("st-fit").textContent=t;$("st-fit").style.display=r.skipped.length?"":"none"}
+async function stSave(show){const r=await api("/api/save",{settings:stCollect(),redraw:show?"stats":false});
+  if(!r.ok){flash("st-msg",r.reason);return}Object.assign(SET,stCollect());
+  flash("st-msg",show?"Saved. "+(r.reason||"The frame will show the stats page in about 30 seconds."):"Saved.",true);if(show)pollUntil=Date.now()+150000}
+$("st-save").onclick=()=>stSave(false);$("st-save-show").onclick=()=>stSave(true);
+$("sh-show").onclick=async()=>{const r=await api("/api/show",{sci:SP.sci,common:SP.common,id:PH.id,time:SP.time});
+  flash("sh-msg",r.ok?"Sent to the frame. It takes about 30 seconds to change.":r.reason,r.ok);if(r.ok)pollUntil=Date.now()+120000};
+function closeSheet(){$("sheet").classList.remove("on");PH=null}
+$("sh-close").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+/* ---------- settings ---------- */
+const pct=v=>Math.round(v*100)+"%";
+const offAtMax=v=>v>=1?"off":pct(v);
+const G=[
+ {t:"How the picture looks",k:[
+  ["orientation","select","Orientation",[["portrait","Portrait (tall)"],["landscape","Landscape (wide)"]]],
+  ["name_font","select","Font for the scientific name",[["script","Script"],["formal-script","Formal script"],["italic-serif","Italic serif (Garamond)"],["italic-lora","Italic serif (Lora)"],["thin-script","Thin script"]]],
+  ["sat_colourful","range","Colour boost, colourful birds",0.8,2.2,0.05],
+  ["sat_drab","range","Colour boost, grey and brown birds",0.6,1.8,0.05],
+  ["contrast","range","Contrast",0.8,1.6,0.02],
+  ["gamma","range","Mid-tones (lower = brighter)",0.6,1.2,0.02],
+  ["rim_strength","range","Shading around the bird's outline",0,0.6,0.02,null,"Helps white bellies stand out from the white background."],
+  ["bird_fill_portrait","range","Bird size (portrait)",0.5,1,0.01,pct],
+  ["bird_fill","range","Bird size (landscape)",0.5,0.98,0.01,pct],
+  ["dither","select","Dot pattern",[["atkinson","Atkinson (crisper)"],["fs","Floyd–Steinberg (smoother browns and greys)"]]],
+  ["text_threshold","range","Text weight (lower = bolder)",30,200,5]]},
+ {t:"Text on the frame",k:[
+  ["show_common","bool","Show the common name and the time it was heard"],
+  ["show_credit","bool","Show the photographer's name",null,null,null,null,"Most photos are licensed CC BY, which asks for the photographer to be credited."],
+  ["mark_favorites","bool","Put a small red star on favourite photos"]]},
+ {t:"The frame's buttons",k:[
+  ["btn_A","button","Button A"],["btn_B","button","Button B"],["btn_C","button","Button C"],["btn_D","button","Button D"]],
+  extra:`<p class="small muted">The letters A–D are printed next to the buttons on the Inky's board. Changes work right away.</p>`},
+ {t:"Photos the frame skips by itself",k:[
+  ["min_sharpness","range","Skip blurry photos (higher = stricter)",0,40,1],
+  ["min_bird_fraction","range","Skip photos where the bird is tiny",0,0.3,0.01,pct],
+  ["max_edge_cut","range","Skip birds cut off by the photo's edge",0.02,1,0.01,offAtMax,"Lower = stricter. All the way right turns it off."],
+  ["max_straight_bottom","range","Skip birds with a straight cut along the bottom",0.1,1,0.01,offAtMax,"Catches bellies hidden behind a branch or feeder. Lower = stricter; all the way right turns it off."]],
+  extra:`<button class="b" id="clr">Give skipped photos another chance</button>`},
+ {t:"Choosing photos",k:[
+  ["favorite_share","range","How often to show a favourite (when a bird has some)",0,1,0.05,pct],
+  ["licenses","checks","Photo licences to use",[["cc0","CC0 (no credit needed)"],["cc-by","CC BY (credit the photographer)"],["cc-by-nc","CC BY-NC (credit, non-commercial)"]]]]},
+ {t:"When the picture changes",k:[
+  ["min_confidence","range","Only birds BirdNET-Pi is at least this sure of",0.5,0.99,0.01,pct],
+  ["min_refresh_seconds","minutes","Wait at least this long between changes",3,120,1,null,"The panel maker asks for at least 3 minutes between refreshes."],
+  ["quiet_hours","quiet","Don't change the picture at night"],
+  ["ignore","lines","Never show these (one name per line, as BirdNET-Pi writes them)"]]},
+ {t:"Advanced",k:[
+  ["portrait_rotate","select","Which way up the frame hangs (after a restart)",[["90","Turned one way (90°)"],["270","Turned the other way (270°)"]]],
+  ["webui_password","password","Password for this page (blank = none)",null,null,null,null,"Any user name works. Takes effect right away."]]}];
+let SET=null,setBuilt=false;
+async function loadSettings(){SET=await api("/api/settings");setBuilt=true;buildSettings();setPreviewEmpty()}
+function buildSettings(){
+  $("set-groups").innerHTML=G.map(g=>`<div class="card"><h2>${g.t}</h2>${g.k.map(field).join("")}${g.extra||""}</div>`).join("");
+  G.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
+    if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty()}}
+    else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=dirty)}));
+  const c=$("clr");if(c)c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("set-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
+}
+function show(k,type,v,fmt){v=+v;if(type==="minutes")return v+" min";return fmt?fmt(v):(Math.round(v*100)/100)}
+function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hint?`<div class="hint">${hint}</div>`:"";
+  if(type==="range")return `<div class="field"><label for="f_${k}">${label}<span id="v_${k}">${show(k,type,v,fmt)}</span></label><input type="range" id="f_${k}" min="${a}" max="${b}" step="${c}" value="${v}">${h}</div>`;
+  if(type==="minutes"){const m=Math.round(v/60);return `<div class="field"><label for="f_${k}">${label}<span id="v_${k}">${m} min</span></label><input type="range" id="f_${k}" min="${a}" max="${b}" step="${c}" value="${m}">${h}</div>`}
+  if(type==="select")return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${a.map(([val,t])=>`<option value="${val}" ${String(v)===val?"selected":""}>${t}</option>`).join("")}</select>${h}</div>`;
+  if(type==="bool")return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="f_${k}" ${v?"checked":""}> ${label}</label>${h}</div>`;
+  if(type==="checks")return `<div class="field"><label>${label}</label>${a.map(([val,t])=>`<label class="check"><input type="checkbox" data-k="${k}" value="${val}" ${v.includes(val)?"checked":""}> ${t}</label>`).join("")}</div>`;
+  if(type==="quiet"){const on=v&&v.length===2;return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="q_on" ${on?"checked":""}> ${label}</label><div class="row"><div class="grow"><span class="small muted">From</span><input type="time" data-k="${k}" id="q_a" value="${on?v[0]:"22:00"}"></div><div class="grow"><span class="small muted">Until</span><input type="time" data-k="${k}" id="q_b" value="${on?v[1]:"06:00"}"></div></div></div>`}
+  if(type==="button"){const cur=(SET.buttons||{})[k.slice(4)]||"none";const opts=[["next","Next photo"],["favorite","Favourite"],["skip","Skip (hide photo)"],["stats","Stats page"],["prev","Previous bird"],["none","Nothing"]];
+    return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select></div>`}
+  if(type==="lines")return `<div class="field"><label>${label}</label><textarea data-k="${k}" id="f_${k}">${esc((v||[]).join("\n"))}</textarea></div>`;
+  if(type==="password")return `<div class="field"><label>${label}</label><input type="password" data-k="${k}" id="f_${k}" value="${esc(v)}" autocomplete="new-password">${h}</div>`;
+  return ""}
+function collect(){const s={};G.forEach(g=>g.k.forEach(([k,type])=>{
+  if(type==="range")s[k]=+$("f_"+k).value;
+  else if(type==="minutes")s[k]=+$("f_"+k).value*60;
+  else if(type==="select")s[k]=$("f_"+k).value;
+  else if(type==="bool")s[k]=$("f_"+k).checked;
+  else if(type==="checks")s[k]=[...document.querySelectorAll(`input[data-k="${k}"]:checked`)].map(e=>e.value);
+  else if(type==="quiet")s[k]=$("q_on").checked?[$("q_a").value,$("q_b").value]:[];
+  else if(type==="lines")s[k]=$("f_"+k).value.split("\n").map(x=>x.trim()).filter(Boolean);
+  else if(type==="password")s[k]=$("f_"+k).value
+  else if(type==="button"){s.buttons=s.buttons||{};s.buttons[k.slice(4)]=$("f_"+k).value}}));
+  if(s.portrait_rotate!==undefined)s.portrait_rotate=+s.portrait_rotate;return s}
+let pvTimer=null;
+function dirty(){flash("set-msg","Not saved yet.");clearTimeout(pvTimer);pvTimer=setTimeout(preview,900)}
+function setPreviewEmpty(){if(!(ST&&ST.showing&&ST.showing.id))$("set-mat").innerHTML=`<div class="empty small">Show a bird on the frame first; the preview uses that photo.</div>`;else preview()}
+async function preview(){const n=ST&&ST.showing;if(!n||!n.id){setPreviewEmpty();return}
+  $("set-info").innerHTML=`<span class="spin"></span>Rendering…`;
+  const r=await api("/api/preview",{sci:n.sci,common:n.common,id:n.id,settings:collect()});
+  if(!r.ok){$("set-info").textContent=r.reason;return}
+  $("set-mat").innerHTML=`<img src="${r.frame}" alt="Preview">`;
+  const o=n.full||n.thumb;$("set-orig").innerHTML=o?`<div class="small muted" style="margin-bottom:4px">Original photo</div><a href="${esc(o)}" target="_blank" rel="noopener"><img src="${esc(o)}" alt="Original photo"></a>`:"";
+  $("set-info").textContent=r.info.would_skip?`With these settings this photo would be skipped: ${r.info.would_skip}.`:`${n.common} · sharpness ${r.info.sharp}, edge ${pct(r.info.edge)}, straight bottom ${r.info.straight}`}
+$("set-prev").onclick=preview;
+document.querySelectorAll(".set-preview").forEach(el=>el.onclick=e=>{if(matchMedia("(max-width:800px)").matches)e.currentTarget.classList.toggle("big")});
+async function save(redraw){const r=await api("/api/save",{settings:collect(),redraw});
+  if(!r.ok){flash("set-msg",r.reason);return}
+  SET=Object.assign(SET,collect());
+  let t=r.changed.length?"Saved.":"Nothing changed.";if(redraw&&r.changed.length)t+=r.reason?" "+r.reason:" The frame will update in about 30 seconds.";
+  if(r.restart)t+=" Some changes need a restart of the frame.";flash("set-msg",t,true);if(redraw)pollUntil=Date.now()+120000}
+$("set-save").onclick=()=>save(false);$("set-save-draw").onclick=()=>save(true);
+$("set-reset").onclick=()=>{buildSettings();flash("set-msg","Changes undone.",true);preview()};
+</script>
+</body></html>

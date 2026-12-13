@@ -1,0 +1,10 @@
+# PC (studio) and Pi
+pillow
+numpy
+requests
+onnxruntime
+# Pi only
+gpiozero
+# then ONE display driver on the Pi:
+#   Inky:      pip install inky
+#   Waveshare: pip install "git+https://github.com/waveshareteam/e-Paper.git#subdirectory=RaspberryPi_JetsonNano/python"

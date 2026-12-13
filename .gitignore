@@ -1,0 +1,15 @@
+# Personal settings (may contain the web page password)
+config.json
+
+# Downloaded photos, model, favourites and added photos
+cache/
+
+# Copies of BirdNET-Pi's database
+*.db
+*.db-*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
