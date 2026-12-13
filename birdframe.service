@@ -9,6 +9,9 @@ Wants=network-online.target
 User=YOURUSER
 WorkingDirectory=/home/YOURUSER/birdframe
 ExecStart=/home/YOURUSER/birdframe/.venv/bin/python /home/YOURUSER/birdframe/birdframe.py
+# BirdNET comes first: the frame only uses what's left over
+Nice=10
+Environment=MALLOC_ARENA_MAX=2
 Restart=always
 RestartSec=20
 

@@ -11,7 +11,6 @@ simulated panel shown on the Frame tab. Settings are saved to config.json; copy 
 (and the cache folder, if you want your favourites and hidden photos) to the Pi.
 """
 import argparse
-import logging
 import threading
 import webbrowser
 
@@ -24,9 +23,8 @@ def main():
     ap.add_argument("--db", help="path to a copy of BirdNET-Pi's birds.db")
     ap.add_argument("--port", type=int, default=8765)
     a = ap.parse_args()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    print("Loading (the first run downloads the ~5 MB cut-out model)...")
     cfg = bf.load_config()
+    bf.setup_logging(cfg)
     cfg["display"] = "none"                      # simulated panel
     if a.db:
         cfg["db_path"] = a.db

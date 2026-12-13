@@ -7,13 +7,14 @@ Runs inside birdframe.py on the Pi (port 8765, next to BirdNET-Pi's own page):
 
 From a phone or computer on the home network you can see what the frame shows,
 skip or favourite photos, browse every species BirdNET-Pi has heard, hide photos,
-add your own, preview how a photo will look on the panel, and change settings.
+add your own, preview how a photo will look on the panel, change settings and read the logs.
 """
 import base64
 import hmac
 import io
 import json
 import pathlib
+import re
 import threading
 import time
 import urllib.parse
@@ -24,26 +25,50 @@ from PIL import Image
 import birdframe as bf
 
 FRAME = None                     # the running birdframe.Frame
-RENDER = threading.Semaphore(1)  # one preview render at a time (the Pi is also running BirdNET)
+STARTED = time.time()
+QUIET = {"status", "collage", "settings", "logs", "progress"}    # asked for all the time: not logged unless slow
 MAX_UPLOAD = 30 * 1024 * 1024
 
 
-def png_data(img):
+def image_data(img, kind="PNG", **opts):
     b = io.BytesIO()
-    img.save(b, "PNG", optimize=True)
-    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+    img.save(b, kind, **opts)
+    return f"data:image/{kind.lower()};base64," + base64.b64encode(b.getvalue()).decode()
 
 
 def photo_urls(p):
     if p.get("custom"):
         return f"/photo/{p['id']}?thumb=1", f"/photo/{p['id']}"
-    return p["url"].replace("/large.", "/medium."), p["url"]
+    return p.get("thumb") or p["url"].replace("/large.", "/medium."), p["url"]
+
+
+def photo_page(p):
+    return "" if p.get("custom") else p.get("page") or f"https://www.inaturalist.org/photos/{p['id']}"
 
 
 class Api:
     def __init__(self, frame):
         self.f = frame
         self.src = frame.src
+        self.newest = {}                         # browser -> number of its latest preview request
+        self._heard = (0.0, None)
+        self.picked = {}                         # species -> its picture on the collage page
+
+    def heard(self):
+        """Species heard, read from BirdNET-Pi's database at most every 15 s however many pages are open."""
+        when, rows = self._heard
+        if rows is None or time.time() - when > 15:
+            rows = bf.species_summary(self.f.cfg, 80)
+            self._heard = (time.time(), rows)
+        return rows
+
+    def progress(self, _):
+        st = dict(bf.STAGE)
+        return {"stage": st["text"], "seconds": round(time.time() - st["since"], 1) if st["text"] else 0}
+
+    def logs(self, req):
+        return {"lines": bf.LOGS.after(int(req.get("after", 0))), "version": bf.VERSION, "memory": bf.memory(),
+                "uptime": int(time.time() - STARTED), **self.progress(req)}
 
     def status(self, _):
         out = self.f.status()
@@ -52,7 +77,7 @@ class Api:
             out["showing"]["thumb"], out["showing"]["full"] = photo_urls(cur["photo"])
         try:
             out["species"] = [{"sci": s, "common": c, "count": n, "date": d, "time": t}
-                              for s, c, n, d, t in bf.species_summary(self.f.cfg, 80)]
+                              for s, c, n, d, t in self.heard()]
             out["db"] = True
         except Exception as e:
             out["species"], out["db"] = [], False
@@ -63,6 +88,7 @@ class Api:
         import stats
         out = {k: self.f.cfg[k] for k in bf.DEFAULTS if k not in ("db_path", "cache_dir", "font_common",
                                                                   "font_credit", "cutout_model_url")}
+        out["_fonts"] = bf.NAME_FONTS
         out["_sections"] = [[k, label, desc] for k, (label, desc) in stats.SECTIONS.items()]
         return out
 
@@ -84,26 +110,53 @@ class Api:
                 "favorite": pid in favs, "hidden": pid in st["blocked"],
                 "skipped": st["rejected"].get(pid) if pid not in st["allowed"] else None,
                 "allowed": pid in st["allowed"], "shown": pid in recent,
-                "page": "" if p.get("custom") else f"https://www.inaturalist.org/photos/{pid}"})
+                "print": bool(p.get("print")), "page": photo_page(p)})
         photos.sort(key=lambda x: (not x["favorite"], x["hidden"], bool(x["skipped"])))
         return {"sci": sci, "common": common, "photos": photos}
 
-    def preview(self, req):
+    def parts(self, req):
+        """What the browser needs to draw a preview itself: the photo, the bird's outline and measurements."""
+        who = req.get("_client")
+        mine = self.newest[who] = self.newest.get(who, 0) + 1
         photo = self.src.find(req["sci"], req["id"], req.get("common", ""))
         if not photo:
             return {"ok": False, "reason": "photo not found"}
-        cfg = dict(self.f.cfg)
-        cfg.update(clean_settings(req.get("settings") or {}))
-        with RENDER:                             # show it even if it fails a check, and say why
-            t0 = time.time()
-            art, info = self.f.render(photo, cfg, checks="report")
-            if art is None:
-                return {"ok": False, "reason": info}
-            checked = not info["would_skip"]
-        credit = photo["credit"] if cfg["show_credit"] else ""
-        frame = bf.compose(art, req["sci"], req.get("common", ""), "7:42 AM", credit, cfg)
-        return {"ok": True, "frame": png_data(bf.preview_rgb(frame)), "info": info, "passes": checked,
-                "seconds": round(time.time() - t0, 1)}
+        try:
+            a = self.f.analyse(photo, wanted=lambda: self.newest[who] == mine)
+        except bf.Outdated:
+            return {"ok": False, "stale": True, "reason": "A newer preview was asked for."}
+        if a is None:
+            return {"ok": False, "reason": "No bird found in this photo."}
+        mask = Image.fromarray((a["mask"] * 255).astype("uint8"))
+        return {"ok": True, "photo": image_data(a["photo"], "JPEG", quality=90), "mask": image_data(mask),
+                "credit": photo["credit"], "print": bool(a.get("print")), **{k: a[k] for k in ("box", "bird", "edge", "side", "straight", "sure", "sharp",
+                                                                "chroma", "middle")}}
+
+    def collage(self, req):
+        """Birds for the collage page. Those without a picture yet are asked for one by one (collage_pick)."""
+        cfg = dict(self.f.cfg, collage_hours=max(1, int(req.get("hours", 24))), collage_max=min(40, int(req.get("max", 24))))
+        now, birds = self.src.state["collage"], []
+        for sci, common, n, date, t in bf.collage_species(cfg):
+            pic = self.picked.get(sci)
+            if pic and (now.get(sci) != pic["id"] or not self.src.usable(pic["id"])):
+                pic = None                       # hidden, or the frame has chosen another one
+            birds.append({"sci": sci, "common": common, "count": n, "date": date, "time": t, "pic": pic})
+        return {"ok": True, "birds": birds, "title": cfg.get("stats_title") or "Backyard birds"}
+
+    def collage_pick(self, req):
+        """Choose a picture of one bird for the collage page (the same one as in the frame's collage) and cut it out."""
+        sci, common = req["sci"], req.get("common", "")
+        photo, found = self.f.collage_picture(sci, common, None if req.get("again") else self.src.state["collage"].get(sci))
+        if not photo:
+            return {"ok": False, "reason": f"No usable picture of {common or sci}."}
+        f = self.src.dir / "cutouts" / f"{photo['id']}.webp"
+        if not f.exists():
+            b = io.BytesIO()
+            bf.cut_out(found).save(b, "WEBP", quality=84)
+            bf.write_file(f, b.getvalue())
+        self.src._edit(lambda st: st["collage"].__setitem__(sci, photo["id"]))
+        self.picked[sci] = {"id": photo["id"], "url": f"/cutout/{photo['id']}.webp", "credit": photo["credit"]}
+        return {"ok": True, "pic": self.picked[sci]}
 
     def favorite(self, req):
         self.src.favorite(req["sci"], req["id"], req.get("on", True))
@@ -126,7 +179,7 @@ class Api:
     def action(self, req):
         """The same four actions as the frame's buttons (plus prev and redraw)."""
         name = {"next": "new"}.get(req["name"], req["name"])
-        if name not in ("skip", "new", "prev", "redraw", "favorite", "stats", "show_stats"):
+        if name not in ("skip", "new", "prev", "redraw", "favorite", "stats", "show_stats", "layout"):
             return {"ok": False, "reason": "unknown action"}
         if name == "favorite":
             cur = self.f.current
@@ -153,7 +206,7 @@ class Api:
                         "credit": p["credit"], "custom": bool(p.get("custom")),
                         "favorite": pid in st["favorites"].get(sci, []), "hidden": pid in st["blocked"],
                         "skipped": None, "allowed": pid in st["allowed"],
-                        "page": "" if p.get("custom") else f"https://www.inaturalist.org/photos/{pid}"})
+                        "page": photo_page(p)})
         out.sort(key=lambda x: (x["common"] or x["sci"]).lower())
         return {"kind": kind, "photos": out,
                 "counts": {"favorites": sum(len(v) for v in st["favorites"].values()), "hidden": len(st["blocked"])}}
@@ -167,7 +220,7 @@ class Api:
         except Exception as e:
             return {"ok": False, "reason": f"Couldn't read BirdNET-Pi's database ({e})."}
         labels = {k: v[0] for k, v in stats.SECTIONS.items()}
-        return {"ok": True, "image": png_data(bf.preview_rgb(img)), "skipped": [labels.get(k, k) for k in skipped]}
+        return {"ok": True, "image": image_data(img), "skipped": [labels.get(k, k) for k in skipped]}
 
     def upload(self, req):
         data = req["data"].split(",", 1)[-1]
@@ -187,7 +240,7 @@ class Api:
         if req.get("redraw") == "stats":
             msg = self.f.request("show_stats")
         elif req.get("redraw") and self.f.current:
-            msg = self.f.request("redraw")
+            msg = self.f.request("new" if req["redraw"] == "new" else "redraw")
         return {"ok": True, "changed": changed, "restart": self.f.restart_needed, "reason": msg}
 
     def clear_skipped(self, _):
@@ -219,11 +272,11 @@ def clean_settings(s):
     return out
 
 
-GETS = {"/api/status": "status", "/api/settings": "settings"}
-POSTS = {"/api/search": "search", "/api/species": "species", "/api/preview": "preview",
+GETS = {"/api/status": "status", "/api/settings": "settings", "/api/progress": "progress"}
+POSTS = {"/api/search": "search", "/api/species": "species", "/api/parts": "parts", "/api/logs": "logs",
          "/api/favorite": "favorite", "/api/hide": "hide", "/api/allow": "allow", "/api/show": "show",
          "/api/action": "action", "/api/upload": "upload", "/api/remove": "remove", "/api/save": "save",
-         "/api/clear_skipped": "clear_skipped",
+         "/api/clear_skipped": "clear_skipped", "/api/collage": "collage", "/api/collage_pick": "collage_pick",
          "/api/gallery": "gallery", "/api/stats_preview": "stats_preview"}
 
 
@@ -271,6 +324,20 @@ class Handler(BaseHTTPRequestHandler):
             if not f.exists():
                 return self._send(404, "{}")
             return self._send(200, f.read_bytes(), "image/png")
+        if url.path == "/birdframe.log":
+            folder = pathlib.Path(FRAME.cfg["cache_dir"])
+            text = b"".join(f.read_bytes() for f in (folder / "birdframe.log.1", folder / "birdframe.log") if f.exists())
+            return self._send(200, text, "text/plain; charset=utf-8")
+        if url.path.startswith("/font/"):
+            name = url.path.rsplit("/", 1)[-1]
+            if name in {f.name for f in (bf.HERE / "fonts").glob("*.ttf")}:
+                return self._send(200, (bf.HERE / "fonts" / name).read_bytes(), "font/ttf", cache=True)
+            return self._send(404, "{}")
+        if url.path.startswith("/cutout/"):
+            f = FRAME.src.dir / "cutouts" / url.path.rsplit("/", 1)[-1]
+            if re.fullmatch(r"[\w-]+\.webp", f.name) and f.exists():
+                return self._send(200, f.read_bytes(), "image/webp", cache=True)
+            return self._send(404, "{}")
         if url.path.startswith("/photo/"):
             pid = url.path.rsplit("/", 1)[-1]
             for lst in FRAME.src.state["custom"].values():
@@ -298,12 +365,25 @@ class Handler(BaseHTTPRequestHandler):
         self._call(POSTS[self.path], json.loads(self.rfile.read(n) or b"{}"))
 
     def _call(self, name, req):
+        t0 = time.time()
+        what = " ".join(str(req[k]) for k in ("name", "kind", "q", "common", "sci", "id") if req.get(k))
+        req["_client"] = self.client_address[0]
+        if name not in QUIET:
+            bf.log.info("web page: %s %s", name, what)
         try:
-            out = getattr(self.api, name)(req)
-            self._send(200, json.dumps(out))
+            code, out = 200, getattr(self.api, name)(req)
         except Exception as e:
-            bf.log.exception("web request %s failed", name)
-            self._send(500, json.dumps({"ok": False, "reason": str(e)}))
+            bf.log.exception("web page: %s %s failed", name, what)
+            code, out = 500, {"ok": False, "reason": str(e)}
+        took = time.time() - t0
+        if took > 2:
+            bf.log.info("web page: %s %s answered after %.1fs", name, what, took)
+        elif name not in QUIET and out.get("ok") is False and code == 200:
+            bf.log.info("web page: %s %s: %s", name, what, out.get("reason"))
+        try:
+            self._send(code, json.dumps(out))
+        except ConnectionError:
+            bf.log.info("web page: %s %s finished after %.1fs, but the browser had gone", name, what, took)
 
 
 def start(frame, host, port):
@@ -313,7 +393,7 @@ def start(frame, host, port):
     Handler.api = Api(frame)
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    threading.Thread(target=srv.serve_forever, daemon=True, name="web page").start()
     bf.log.info("web page on http://%s:%s", "localhost" if host in ("0.0.0.0", "127.0.0.1") else host, port)
     return srv
 

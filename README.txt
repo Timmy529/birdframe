@@ -1,5 +1,16 @@
-BIRD FRAME v5.1
-=============
+BIRD FRAME v5.3
+===============
+New in v5.3: Audubon's drawings and other old bird prints as picture sources, and a collage
+of all the birds heard lately. Both under Settings > What the frame shows.
+Colours are closer to the photo, and iNaturalist's hand-picked species photos come first.
+The picture changes only when a bird is heard (even the same one again), or on a timer: see
+Settings > When the picture changes. Restarting the frame no longer changes it.
+The web page has a live Collage page in full colour. For a tablet or TV, open
+http://birdframe.local:8765/#collage-full
+New in v5.2: photos from Wikipedia as well as iNaturalist, previews drawn by the phone or
+computer looking at the page (next to the original photo), much lighter work for the Pi,
+and a Logs page that says what the frame is doing and why it stopped if it crashed.
+
 New in v5: a web page for running the frame from a phone or computer at home,
 four buttons (Next, Favourite, Skip, Stats), a stats page drawn from BirdNET-Pi,
 galleries of favourite and hidden photos, adding your own photos, and adjustable
@@ -10,7 +21,8 @@ THE BUTTONS (Inky Impression 7.3: A-D, GPIO 5, 6, 16, 24)
   B  Favourite    - marks this photo (a small red star appears); press again to undo
   C  Skip         - hides this photo for good and shows another
   D  Stats        - shows the stats page; press again to go back to the bird
-  Change what each one does under Settings > The frame's buttons. The panel needs
+  Change what each one does under Settings > The frame's buttons; "One bird / collage"
+  switches between the last bird heard and the collage. The panel needs
   about 30 s per refresh; a press during a refresh is done right after it.
 
 THE WEB PAGE
@@ -18,6 +30,8 @@ THE WEB PAGE
         http://birdframe.local:8765      (the Pi's hostname, or its IP address)
   Bookmark it or add it to the phone's home screen.
   - Frame:    what's showing, the same four buttons, birds heard recently.
+  - Collage:  all the birds heard lately, in full colour; updates by itself, and a bird hops
+              when it's heard. Tap one for its photos. Full screen suits a tablet or TV.
   - Birds:    every species BirdNET-Pi has heard, plus search for any bird. Open one
               to see all its photos; tap one to preview it on the frame, favourite
               or hide it, or show it now. "Add your own photo" uploads one.
@@ -27,10 +41,15 @@ THE WEB PAGE
               new species, last 7 days, by hour, recent, all-time, newest species),
               the period, how many birds, and when it goes back to the bird.
               Live preview; anything that doesn't fit is listed.
-  - Settings: the look, the automatic photo checks, how often favourites appear,
-              text, buttons, when the picture changes, quiet hours, ignored sounds.
+  - Adjust:   how the picture looks, its text, and which photos are skipped by themselves,
+              with a live preview next to the original photo.
+  - Settings: one bird or a collage, photos or old drawings, buttons, how often favourites
+              appear, when the picture changes, quiet hours, ignored sounds, password.
+  - Logs:     what the frame is doing right now, step by step, with memory use. After a crash
+              it shows the last lines before it and the reason, if Linux recorded one.
+              "Download the full log" saves it (also in cache/birdframe.log on the Pi).
   The page is open to anyone on the home network. To add a password, set one under
-  Settings > Advanced (any user name works).
+  Settings > This web page (any user name works).
 
 TRY IT ON YOUR PC (Windows)
   1. Unzip this folder somewhere, e.g. Documents\birdframe
@@ -54,13 +73,16 @@ ON THE PI
   - Copy the folder to /home/<you>/birdframe
   - pip install -r requirements.txt  (plus the one display driver line for your screen)
   - Set "display" in config.json to "inky" or "waveshare" (or leave "auto")
-  - If the picture is upside down on the wall, change "Which way up the frame hangs"
-    in Settings > Advanced (or "portrait_rotate" 90 <-> 270) and restart.
+  - If the picture is upside down on the wall, change "Which way up"
+    in Settings > How the frame hangs (or "portrait_rotate" 90 <-> 270) and restart.
   - Buttons: the Inky's own A-D. On a Waveshare HAT, wire push buttons from GPIO 5,
     6, 16 and 24 (pins 29, 31, 36, 18) to GND.
   - Install birdframe.service as described in the build doc. Restart after changing
-    an Advanced setting:  sudo systemctl restart birdframe
+    which way up it hangs:  sudo systemctl restart birdframe
   - Port 8765 not free? Change "webui_port" in config.json.
 
-Photos come from iNaturalist (research-grade, CC0 / CC BY / CC BY-NC only).
-The photographer credit is printed under every picture, as those licences require.
+Pictures come from Wikipedia and iNaturalist (freely licensed photos), or from Audubon's Birds of
+America and other 1800s bird books. Choose which under Settings > What the frame shows.
+No AI-generated birds: every picture is a photo someone took or a plate someone drew. The one AI
+model in here finds the bird's outline, to take the background away; it draws nothing.
+The photographer or artist is credited under every picture. Everything reused is in CREDITS.md.

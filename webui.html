@@ -13,8 +13,9 @@ header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px 
 .brand{display:flex;align-items:baseline;gap:10px;max-width:960px;margin:0 auto}
 .brand h1{font:italic 600 22px Georgia,serif;margin:0}
 .brand small{color:var(--muted)}
-nav{display:flex;gap:4px;max-width:960px;margin:8px auto 0}
-nav button{flex:1;border:0;background:none;padding:10px 2px 12px;font:600 15px system-ui,sans-serif;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
+nav{display:flex;gap:4px;max-width:960px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none}
+@media (max-width:480px){nav{gap:0}nav button{font-size:clamp(11px,3.2vw,15px)!important;padding-left:1px!important;padding-right:1px!important}}
+nav button{flex:1 1 auto;border:0;background:none;padding:10px 2px 12px;font:600 clamp(13px,3.7vw,15px) system-ui,sans-serif;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}
 nav button.on{color:var(--ink);border-color:var(--accent)}
 main{max-width:960px;margin:0 auto;padding:16px 16px 80px}
 .view{display:none}.view.on{display:block}
@@ -31,7 +32,7 @@ button.s{background:var(--accent2);border-color:var(--accent2);color:#fff}
 /* frame */
 .frame-wrap{display:grid;grid-template-columns:minmax(0,360px) 1fr;gap:18px;align-items:start}
 .mat{background:var(--mat);border-radius:10px;padding:18px;display:flex;justify-content:center}
-.mat img{display:block;max-width:100%;max-height:70vh;box-shadow:0 3px 14px #0007;image-rendering:pixelated;background:#ecece6}
+.mat img{display:block;max-width:100%;max-height:70vh;box-shadow:0 3px 14px #0007;background:#ecece6}
 .mat .empty{color:#d8d0c0;padding:60px 10px;text-align:center}
 .now .common{font-size:22px;font-weight:650;margin:0}
 .now .sci{font-size:19px;margin:2px 0 6px}
@@ -76,20 +77,42 @@ textarea{min-height:110px}
 .sheet.on{display:flex}
 .sheet .box{background:var(--card);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom))}
 @media (min-width:700px){.sheet{align-items:center}.sheet .box{border-radius:16px}}
-.sheet .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media (max-width:600px){.sheet .cols{grid-template-columns:1fr}}
 .sheet .mat{min-height:240px;align-items:center}
-.sheet .orig img,#set-orig img{width:100%;border-radius:8px;display:block}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+.pair figure{margin:0;min-width:0}.pair figcaption{font-size:13px;color:var(--muted);margin-bottom:4px}
+.pair .mat{padding:8px}.mat canvas{display:block;max-width:100%;max-height:70vh;box-shadow:0 3px 14px #0007;background:#ecece6}
+.pair .shot{width:100%;max-height:70vh;object-fit:contain;border-radius:10px;display:block;background:#ddd5c6;min-height:120px}
+/* collage */
+@font-face{font-family:Script;src:url(/font/AlexBrush-Regular.ttf);font-display:swap}
+.co-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.co-bar select{width:auto;flex:1 1 170px}
+#co{position:relative;height:max(440px,calc(100vh - 290px));height:max(440px,calc(100dvh - 290px))}
+#co .bird{position:absolute;border:0;background:none;padding:0;margin:0;cursor:pointer;color:var(--ink);transition:left .9s,top .9s,width .9s,height .9s,opacity .6s}
+#co .bird img{width:100%;height:100%;display:block}
+#co .bird span{position:absolute;left:50%;top:100%;transform:translateX(-50%);white-space:nowrap;font:13px/18px Georgia,"Times New Roman",serif}
+#co .bird.heard img{animation:hop 1.1s ease-out 3}#co .bird.heard span{color:var(--accent);font-weight:700}
+#co .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted)}
+@keyframes hop{0%,60%,100%{transform:none}25%{transform:translateY(-9px) scale(1.05)}}
+@media (prefers-reduced-motion:reduce){#co .bird{transition:none}#co .bird.heard img{animation:none}}
+.co-foot{text-align:center}.co-foot .t{font:38px/1.15 Script,cursive}
+.co-foot .credit{font-size:11.5px;line-height:1.35;color:var(--muted);margin-top:6px}
+#co-exit{display:none;position:fixed;right:10px;top:10px;z-index:9;opacity:.35}#co-exit:hover,#co-exit:focus{opacity:1}
+body.kiosk{background:var(--card)}body.kiosk header,body.kiosk .co-bar{display:none}body.kiosk main{max-width:none;padding:10px}
+body.kiosk #v-collage .card{border:0;margin:0;padding:0;background:none}body.kiosk #co{height:calc(100vh - 150px);height:calc(100dvh - 150px)}body.kiosk #co-exit{display:block}
+/* logs */
+.logbox{background:#1f1c18;color:#e6dfd2;border-radius:10px;padding:10px 12px;height:62vh;overflow:auto;font:12.5px/1.5 ui-monospace,Consolas,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.logbox .WARNING{color:#f0c05a}.logbox .ERROR,.logbox .CRITICAL{color:#ff9484}
+.logbox.bad .INFO,.logbox.bad .DEBUG{display:none}
 .close{float:right;background:none;border:0;font-size:28px;line-height:1;cursor:pointer;color:var(--muted)}
 .warn{background:#fbeee3;border:1px solid #ecc9ad;border-radius:10px;padding:10px;font-size:14px;margin:10px 0}
 .spin{display:inline-block;width:18px;height:18px;border:3px solid #d8d0c0;border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;vertical-align:middle;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
 /* settings */
-.set-wrap{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+.set-wrap{display:grid;grid-template-columns:1fr minmax(300px,440px);gap:16px;align-items:start}
 @media (max-width:800px){.set-wrap{grid-template-columns:1fr}}
 .set-preview{position:sticky;top:120px}
 .field{margin:12px 0}
 .field label{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:4px}
+.field label.check{justify-content:flex-start;align-items:center}
 .field label span{color:var(--muted);font-variant-numeric:tabular-nums}
 .field .hint{font-size:13px;color:var(--muted);margin-top:2px}
 input[type=range]{width:100%;accent-color:var(--accent)}
@@ -102,16 +125,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
  .savebar .msg{margin-top:4px;min-height:0}
  /* mini preview that floats over the sliders; tap to enlarge */
  .set-preview{position:fixed;top:auto;right:10px;bottom:84px;width:112px;padding:6px;z-index:6;box-shadow:0 4px 18px #0004;cursor:zoom-in;transition:width .2s}
- .set-preview.big{width:min(300px,80vw);cursor:zoom-out}
- .set-preview h2,.set-preview .row,.set-preview #set-info,.set-preview #st-info,.set-preview:not(.big) #set-orig{display:none}
+ .set-preview.big{width:min(460px,94vw);cursor:zoom-out}
+ .set-preview h2,.set-preview .row,.set-preview #adj-info,.set-preview #st-info,.set-preview:not(.big) #adj-origfig,.set-preview:not(.big) figcaption{display:none}
+ .set-preview:not(.big) .pair{display:block}
  .set-preview .mat{padding:5px;border-radius:6px}.set-preview .mat .empty{padding:14px 2px;font-size:11px}
- #set-groups{padding-bottom:20px}
+ #adj-groups,#set-groups{padding-bottom:20px}
 }
 </style></head>
 <body>
 <header>
  <div class="brand"><h1>Bird frame</h1><small id="disp"></small></div>
- <nav><button data-v="frame" class="on">Frame</button><button data-v="birds">Birds</button><button data-v="photos">Photos</button><button data-v="stats">Stats</button><button data-v="settings">Settings</button></nav>
+ <nav><button data-v="frame" class="on">Frame</button><button data-v="collage">Collage</button><button data-v="birds">Birds</button><button data-v="photos">Photos</button><button data-v="adjust">Adjust</button><button data-v="stats">Stats</button><button data-v="settings">Settings</button><button data-v="logs">Logs</button></nav>
 </header>
 <main>
 
@@ -127,12 +151,28 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <button class="b grow" id="a-skip">Skip (hide photo)</button>
     <button class="b grow" id="a-stats">Stats</button>
    </div>
-   <p class="small muted" style="margin:8px 0 0">Same as the frame's buttons. <a href="#" id="a-prev">Previous bird</a></p>
+   <p class="small muted" style="margin:8px 0 0">Same as the frame's buttons. <a href="#" id="a-prev">Previous bird</a> · <a href="#" id="a-layout">Switch between one bird and a collage</a></p>
    <div class="msg" id="a-msg"></div>
    <p class="small muted" id="nowstatus"></p>
   </div>
  </div>
  <div class="card"><h2>Heard recently</h2><ul class="list" id="recent"></ul></div>
+</section>
+
+<!-- COLLAGE -->
+<section class="view" id="v-collage">
+ <div class="card">
+  <div class="co-bar">
+   <select id="co-hours" aria-label="Birds heard in"><option value="1">The last hour</option><option value="6">The last 6 hours</option><option value="24" selected>The last 24 hours</option><option value="72">The last 3 days</option><option value="168">The last 7 days</option><option value="720">The last 30 days</option></select>
+   <button class="b" id="co-new">New pictures</button>
+   <button class="b" id="co-full">Full screen</button>
+   <button class="b" id="co-frame">Put on the frame</button>
+  </div>
+  <div class="msg" id="co-msg"></div>
+  <div id="co"><div class="empty">Loading…</div></div>
+  <div class="co-foot"><div class="t" id="co-title"></div><div class="muted" id="co-latest"></div><div class="credit" id="co-credit"></div></div>
+ </div>
+ <button class="b" id="co-exit" aria-label="Leave full screen">×</button>
 </section>
 
 <!-- BIRDS -->
@@ -202,23 +242,48 @@ input[type=range]{width:100%;accent-color:var(--accent)}
  </div><div class="msg" id="st-msg"></div></div>
 </section>
 
-<!-- SETTINGS -->
-<section class="view" id="v-settings">
+<!-- ADJUST -->
+<section class="view" id="v-adjust">
  <div class="set-wrap">
-  <div id="set-groups"></div>
+  <div id="adj-groups"></div>
   <div class="card set-preview">
    <h2>Preview</h2>
-   <div class="mat" id="set-mat"><div class="empty small">Preview uses the photo on the frame now.</div></div>
-   <div class="small muted" id="set-info" style="margin-top:6px"></div>
-   <div class="orig" id="set-orig" style="margin-top:10px"></div>
-   <div class="row" style="margin-top:10px"><button class="b grow" id="set-prev">Preview changes</button></div>
+   <div class="pair">
+    <figure id="adj-origfig"><figcaption>Original photo</figcaption><img class="shot" id="adj-orig" alt="Original photo"></figure>
+    <figure><figcaption>On the frame</figcaption><div class="mat" id="adj-mat"><div class="empty small">Loading…</div></div></figure>
+   </div>
+   <div class="small muted" id="adj-info" style="margin-top:6px"></div>
   </div>
  </div>
  <div class="savebar"><div class="row">
-  <button class="b p grow" id="set-save-draw">Save &amp; update frame</button>
-  <button class="b grow" id="set-save">Save</button>
+  <button class="b p grow" id="adj-save-draw">Save &amp; update frame</button>
+  <button class="b grow" id="adj-save">Save</button>
+  <button class="b grow" id="adj-reset">Undo</button>
+ </div><div class="msg" id="adj-msg"></div></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+ <div id="set-groups"></div>
+ <div class="savebar"><div class="row">
+  <button class="b p grow" id="set-save">Save</button>
   <button class="b grow" id="set-reset">Undo</button>
  </div><div class="msg" id="set-msg"></div></div>
+</section>
+
+<!-- LOGS -->
+<section class="view" id="v-logs">
+ <div class="card">
+  <div class="small muted" id="log-sys">Loading…</div>
+  <div class="row" style="margin:10px 0;align-items:center">
+   <label class="check"><input type="checkbox" id="log-bad"> Problems only</label>
+   <label class="check"><input type="checkbox" id="log-follow" checked> Keep up with new lines</label>
+   <button class="b" id="log-copy">Copy</button>
+   <a class="small" href="/birdframe.log" download="birdframe.log">Download the full log</a>
+  </div>
+  <div class="logbox" id="log" tabindex="0" aria-label="Log"></div>
+  <div class="msg" id="log-msg"></div>
+ </div>
 </section>
 </main>
 
@@ -226,10 +291,13 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <div class="sheet" id="sheet"><div class="box">
  <button class="close" id="sh-close" aria-label="Close">×</button>
  <h2 id="sh-title">Photo</h2>
- <div class="cols">
-  <div><div class="mat" id="sh-mat"></div><div class="small muted" id="sh-info" style="margin-top:6px"></div></div>
+ <div class="pair">
+  <figure><figcaption>Original photo</figcaption><img class="shot" id="sh-orig" alt="Original photo"></figure>
+  <figure><figcaption>On the frame</figcaption><div class="mat" id="sh-mat"></div></figure>
+ </div>
+ <div>
+  <div class="small muted" id="sh-info" style="margin-top:6px"></div>
   <div>
-   <div class="orig"><img id="sh-orig" alt="Original photo"></div>
    <p class="small muted" id="sh-credit"></p>
    <div id="sh-warn"></div>
    <div class="row">
@@ -247,7 +315,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 async function api(path,body){
-  const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});
+  let r;try{r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined})}
+  catch(e){return{ok:false,offline:true,reason:"The frame isn't answering. It may be restarting or have stopped."}}
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok&&j.ok===undefined)j={ok:false,reason:"Request failed ("+r.status+")"};
   return j;
@@ -255,36 +324,41 @@ async function api(path,body){
 function flash(id,text,ok){const e=$(id);e.style.color=ok?"var(--accent2)":"var(--accent)";e.textContent=text||"";if(text)setTimeout(()=>{if(e.textContent===text)e.textContent=""},8000)}
 function ago(ts){const s=Math.round(Date.now()/1000-ts);if(s<90)return"just now";if(s<5400)return Math.round(s/60)+" min ago";return Math.round(s/3600)+" h ago"}
 function nice(t){if(!t)return"";const[h,m]=t.split(":");const H=+h;return((H%12)||12)+":"+m+(H<12?" AM":" PM")}
-function when(d,t){const today=new Date().toISOString().slice(0,10);return(d===today?"today ":d+" ")+nice(t)}
+function when(d,t){const n=new Date(),today=`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`;return(d===today?"today ":d+" ")+nice(t)}
 
 /* ---------- tabs ---------- */
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>tab(b.dataset.v));
 function tab(v){document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   document.querySelectorAll(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));
-  if(v==="settings"&&!setBuilt)loadSettings();
+  if(v==="adjust"||v==="settings")openForm(v);
   if(v==="photos")loadGallery();
+  if(v==="collage")loadCollage();
   if(v==="stats")loadStats();
+  if(v==="logs")loadLogs();
   scrollTo(0,0)}
 
 /* ---------- frame ---------- */
 let ST=null,lastRefresh=null,pollUntil=0;
 async function status(){
-  const s=await api("/api/status");if(!s||s.display===undefined)return;ST=s;
+  const s=await api("/api/status");if(s.offline){$("nowstatus").textContent=s.reason;return}if(s.display===undefined)return;ST=s;
   $("disp").textContent=s.display==="none"?"simulation (no panel connected)":"";
   const n=s.showing;
   if(n){
     if(lastRefresh!==s.last_refresh){$("matbox").innerHTML=`<img src="/frame.png?t=${s.last_refresh}" alt="What the frame shows">`;lastRefresh=s.last_refresh}
-    $("nowtext").innerHTML=`<p class="common">${esc(n.common)}</p><div class="sci">${esc(n.sci)}</div>
+    if(s.collage)$("nowtext").innerHTML=`<p class="common">${s.collage.length} birds heard lately</p><ul class="list">`+s.collage.map(b=>`<li data-sci="${esc(b.sci)}" data-common="${esc(b.common)}"><div class="names"><b>${esc(b.common||b.sci)}</b><span class="small muted">${esc(b.credit)}</span></div><div class="meta">${b.count} time${b.count==1?"":"s"}</div></li>`).join("")+"</ul>";
+    else $("nowtext").innerHTML=`<p class="common">${esc(n.common)}</p><div class="sci">${esc(n.sci)}</div>
       <div class="small muted">${n.heard?"Heard "+esc(n.heard)+" · ":""}on the frame since ${ago(n.since)}</div>
       <div class="credit">${esc(n.credit)}</div>`;
     $("a-fav").textContent=n.favorite?"★ Favourite":"☆ Favourite";$("a-fav").classList.toggle("fav-on",n.favorite);
   }
   if(s.mode==="stats"&&lastRefresh!==s.last_refresh+"s"){$("matbox").innerHTML=`<img src="/frame.png?t=${s.last_refresh}" alt="Stats page">`;lastRefresh=s.last_refresh+"s"}
   $("a-stats").textContent=s.mode==="stats"?"Back to the bird":"Stats";
-  ["a-new","a-skip"].forEach(id=>$(id).disabled=!n);$("a-fav").disabled=!n||s.mode==="stats";
+  document.querySelectorAll("#nowtext li[data-sci]").forEach(li=>li.onclick=()=>openSpecies(li.dataset.sci,li.dataset.common,""));
+  $("a-new").disabled=!n;$("a-skip").disabled=!n||s.mode!=="bird";$("a-fav").disabled=!n||s.mode!=="bird";$("a-new").textContent=s.collage?"New pictures":"Next photo";
   let st=[];
   if(s.quiet)st.push("Quiet hours: the picture won't change until they end.");
-  else if(n&&s.next_auto>0)st.push(`Next automatic change possible in ${Math.ceil(s.next_auto/60)} min.`);
+  else if(n&&s.timer)st.push(`Changes on a timer, next in ${Math.max(1,Math.ceil(s.next_auto/60))} min.`);
+  else if(n)st.push(s.next_auto>0?`Changes when a bird is heard, at the earliest in ${Math.ceil(s.next_auto/60)} min.`:"Changes when the next bird is heard.");
   if(s.restart_needed)st.push("Some saved settings take effect after the frame restarts (unplug and plug back in, or run: sudo systemctl restart birdframe).");
   if(s.pending)st.push("A change is waiting for the panel to finish its last refresh.");
   if(s.note)st.push(s.note);
@@ -312,10 +386,93 @@ $("a-new").onclick=()=>act("next");
 $("a-skip").onclick=()=>{if(confirm("Hide this photo for good and show a different one?"))act("skip")};
 $("a-stats").onclick=()=>act("stats");
 $("a-prev").onclick=e=>{e.preventDefault();act("prev")};
+$("a-layout").onclick=e=>{e.preventDefault();act("layout");SET=null;FORM.settings.built=false};
 $("a-fav").onclick=()=>act("favorite",{on:!(ST&&ST.showing&&ST.showing.favorite)});
 let tick=0;
 setInterval(()=>{tick++;if(Date.now()<pollUntil||(document.visibilityState==="visible"&&tick%8===0))status()},4000);
 status();
+
+/* ---------- collage page ----------
+   All the birds heard lately, in full colour and larger the more often they were heard. The Pi only cuts
+   each bird out once; the arranging happens here. /#collage opens it, /#collage-full without the menus. */
+const CO={birds:[],el:{},img:{},heard:{},run:0,busy:false,laid:""};
+const onCollage=()=>$("v-collage").classList.contains("on");
+async function loadCollage(again){
+  const run=++CO.run,r=await api("/api/collage",{hours:+$("co-hours").value,max:innerWidth<700?14:24});
+  if(run!==CO.run)return;
+  if(!r.ok){$("co-msg").textContent=r.reason||"Couldn't read BirdNET-Pi's birds.";return}
+  for(const b of r.birds){const at=b.date+b.time,old=CO.heard[b.sci];CO.heard[b.sci]=at;
+    if(old&&old!==at)b.fresh=true;else if(!old&&CO.birds.length)b.fresh=!CO.birds.some(x=>x.sci===b.sci)&&b===r.birds[0]}
+  CO.birds=r.birds;$("co-title").textContent=r.title;
+  const n=r.birds.length,first=r.birds[0];
+  $("co-latest").textContent=n?`Latest: ${first.common||first.sci}, ${when(first.date,first.time)} · ${n} bird${n>1?"s":""}`:"";
+  if(!n){$("co").innerHTML=`<div class="empty">No birds heard in this time.</div>`;CO.el={};CO.laid="";$("co-msg").textContent="";$("co-credit").textContent="";return}
+  let last=0;
+  for(const[i,b]of r.birds.entries()){
+    if(!b.pic||again){
+      $("co-msg").textContent=`Getting pictures: ${i+1} of ${n}. New ones can take the Pi about 15 seconds each.`;
+      const p=await api("/api/collage_pick",{sci:b.sci,common:b.common,again:!!again});if(run!==CO.run)return;b.pic=p.ok?p.pic:null}
+    if(b.pic&&!CO.img[b.pic.id]){const im=new Image();im.src=b.pic.url;try{await im.decode();CO.img[b.pic.id]=im}catch(e){b.pic=null}}
+    if(run!==CO.run)return;
+    if(Date.now()-last>1500&&i<n-1&&!Object.keys(CO.el).length||Date.now()-last>6000){last=Date.now();arrange()}}
+  $("co-msg").textContent="";arrange();
+}
+function arrange(force){
+  const box=$("co"),birds=CO.birds.filter(b=>b.pic&&CO.img[b.pic.id]),W=box.clientWidth,H=box.clientHeight;if(!birds.length||!W)return;
+  const key=[W,H,...birds.map(b=>b.pic.id).sort()].join();
+  if(key!==CO.laid||force){CO.laid=key;place(birds,W,H)}
+  for(const b of birds)if(b.fresh){b.fresh=false;const e=CO.el[b.sci];e.classList.remove("heard");void e.offsetWidth;e.classList.add("heard");setTimeout(()=>e.classList.remove("heard"),60000)}
+  const g={};birds.forEach(b=>{const[a,...rest]=b.pic.credit.split(" · "),[kind,who]=a.split(/: (.*)/s),k=kind+"|"+rest.join(" · ");(g[k]=g[k]||new Set()).add(who)});
+  $("co-credit").textContent=Object.entries(g).map(([k,v])=>{const[kind,rest]=k.split("|");return`${kind==="Photo"&&v.size>1?"Photos":kind}: ${[...v].join(", ")} (${rest})`}).join("; ");
+}
+function place(birds,W,H){
+  const C=6,LB=20,gw=Math.floor(W/C),gh=Math.floor(H/C),c=document.createElement("canvas"),g=c.getContext("2d",{willReadFrequently:true});
+  const low=Math.min(...birds.map(b=>b.count**.35)),wt=birds.map(b=>Math.min(b.count**.35,low*2.2)),sum=wt.reduce((a,b)=>a+b);
+  g.font='13px Georgia,"Times New Roman",serif';const labels=birds.map(b=>g.measureText(b.common||b.sci).width+8);
+  const solid=birds.map(b=>{const im=CO.img[b.pic.id];if(im.solid)return im.solid;c.width=60;c.height=60;g.drawImage(im,0,0,60,60);
+    const d=g.getImageData(0,0,60,60).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>60;return im.solid=Math.max(.05,n/3600)});
+  const order=birds.map((b,i)=>i).sort((a,b)=>wt[b]-wt[a]),spots=[];       // places to try, from the middle outwards
+  for(let y=0;y<gh;y++)for(let x=0;x<gw;x++)spots.push([((x-gw/2)/gw)**2+((y-gh/2)/gh)**2,x,y]);
+  spots.sort((a,b)=>a[0]-b[0]);
+  let done=null;
+  for(let share=.62;!done&&share>.01;share*=.9){
+    const used=new Uint8Array(gw*gh),at=[];let ok=true;
+    for(const i of order){
+      const im=CO.img[birds[i].pic.id],r=im.naturalWidth/im.naturalHeight,area=W*H*share*wt[i]/sum/solid[i];
+      let h=Math.sqrt(area/r),w=h*r;const k=Math.min(1,W*.9/w,(H-LB)*.9/h);w*=k;h*=k;
+      const mw=Math.max(2,Math.ceil(w/C)),mh=Math.max(2,Math.ceil(h/C)),cells=[];c.width=mw;c.height=mh;g.drawImage(im,0,0,mw,mh);
+      const d=g.getImageData(0,0,mw,mh).data;for(let y=0;y<mh;y++)for(let x=0;x<mw;x++)if(d[(y*mw+x)*4+3]>40)cells.push([x,y]);
+      const lw=Math.ceil(labels[i]/C),lx=Math.round((mw-lw)/2);for(let y=mh;y<mh+Math.ceil(LB/C);y++)for(let x=lx;x<lx+lw;x++)cells.push([x,y]);
+      const cx=Math.round(mw/2),cy=Math.round((mh+LB/C)/2);let hit=null;
+      next:for(const[,sx,sy]of spots){const X=sx-cx,Y=sy-cy;
+        for(const[x,y]of cells){const a=X+x,b=Y+y;if(a<0||b<0||a>=gw||b>=gh||used[b*gw+a])continue next}
+        hit=[X,Y];break}
+      if(!hit){ok=false;break}
+      for(const[x,y]of cells)for(let q=-1;q<2;q++)for(let p=-1;p<2;p++){const a=hit[0]+x+p,b=hit[1]+y+q;if(a>=0&&b>=0&&a<gw&&b<gh)used[b*gw+a]=1}
+      at[i]=[hit[0]*C,hit[1]*C,w,h]}
+    if(ok)done=at}
+  if(!done)return;
+  const keep=new Set(birds.map(b=>b.sci));$("co").querySelector(".empty")?.remove();
+  for(const s in CO.el)if(!keep.has(s)){CO.el[s].remove();delete CO.el[s]}
+  birds.forEach((b,i)=>{let e=CO.el[b.sci];
+    if(!e){e=CO.el[b.sci]=document.createElement("button");e.className="bird";e.innerHTML="<img alt=''><span></span>";e.style.opacity=0;$("co").append(e);requestAnimationFrame(()=>e.style.opacity=1)}
+    e.onclick=()=>{kiosk(false);openSpecies(b.sci,b.common,"")};e.title=`${b.common||b.sci}: heard ${b.count} time${b.count===1?"":"s"}`;
+    const im=e.firstChild;if(im.dataset.id!==b.pic.id){im.dataset.id=b.pic.id;im.src=b.pic.url}e.lastChild.textContent=b.common||b.sci;
+    const[x,y,w,h]=done[i];Object.assign(e.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"})});
+}
+function kiosk(on){document.body.classList.toggle("kiosk",on);
+  if(on)document.documentElement.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen();
+  setTimeout(()=>arrange(),300)}
+$("co-hours").onchange=()=>loadCollage();
+$("co-new").onclick=()=>loadCollage(true);
+$("co-full").onclick=()=>kiosk(true);$("co-exit").onclick=()=>kiosk(false);
+$("co-frame").onclick=async()=>{const r=await api("/api/save",{settings:{arrangement:"collage"},redraw:true});SET=null;FORM.settings.built=false;
+  flash("co-msg",r.ok?(r.reason||"Sent to the frame, which now shows a collage until you switch it back.")+" New pictures take the Pi a while.":r.reason,r.ok)};
+document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)kiosk(false)});
+let coSize=null;addEventListener("resize",()=>{clearTimeout(coSize);coSize=setTimeout(()=>{if(onCollage())arrange()},250)});
+setInterval(()=>{if(onCollage()&&document.visibilityState==="visible"&&!$("co-msg").textContent.startsWith("Getting"))loadCollage()},20000);
+function fromLink(){if(!location.hash.startsWith("#collage"))return;tab("collage");if(location.hash==="#collage-full")kiosk(true)}
+setTimeout(fromLink,0);addEventListener("hashchange",fromLink);
 
 /* ---------- birds ---------- */
 let SP=null,qTimer=null;
@@ -338,7 +495,7 @@ async function loadGrid(){
   if(!r.photos){$("grid").innerHTML=`<p class="muted">${esc(r.reason||"Couldn't load photos.")}</p>`;return}
   SP.photos=r.photos;
   $("grid").innerHTML=r.photos.map((p,i)=>{
-    const badge=p.hidden?"Hidden":p.skipped?"Auto-skipped":p.custom?"Yours":"";
+    const badge=p.hidden?"Hidden":p.skipped?"Auto-skipped":p.custom?"Yours":p.print?"Drawing":"";
     return `<button class="tile ${p.hidden||p.skipped?"dim":""}" data-i="${i}"><img loading="lazy" src="${esc(p.thumb)}" alt="">${badge?`<span class="badge">${badge}</span>`:""}${p.favorite?`<span class="star">★</span>`:""}</button>`}).join("")||`<p class="muted">No openly licensed photos found. You can add your own.</p>`;
   document.querySelectorAll(".tile").forEach(t=>t.onclick=()=>openPhoto(SP.photos[+t.dataset.i]));
 }
@@ -358,18 +515,144 @@ $("up-go").onclick=async()=>{if(!upData)return;$("up-go").disabled=true;
   $("up-go").disabled=false;$("up-cancel").onclick();
   flash("sp-msg",r.ok?"Added, and marked as a favourite.":r.reason,r.ok);loadGrid()};
 
+/* ---------- drawing the frame's picture in the browser ----------
+   The Pi finds the bird once per photo; everything after that happens here, so changing a setting
+   redraws at once. Same steps as prepare(), dither() and compose() in birdframe.py: change both. */
+const INK=[[28,28,32],[236,236,230],[236,214,40],[170,30,32],[40,80,170],[40,100,60]];
+const TAPS={atkinson:[[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]],fs:[[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]]};
+const PARTS=new Map(),FONTS={};
+let LASTPHOTO=null;
+const getSettings=async()=>{if(!SET){const s=await api("/api/settings");if(s.ok===false)throw Error(s.reason);SET=s}return SET};
+const loadImg=src=>new Promise((ok,bad)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>bad(Error("Couldn't read the photo."));i.src=src});
+const font=file=>FONTS[file]??=(async()=>{const name="F"+file.replace(/\W/g,"");document.fonts.add(await new FontFace(name,`url(/font/${file})`).load());return name})();
+async function getParts(n){
+  if(PARTS.has(n.id))return PARTS.get(n.id);
+  const r=await api("/api/parts",{sci:n.sci,common:n.common,id:n.id});if(!r.ok)return r;
+  [r.photoImg,r.maskImg]=await Promise.all([loadImg(r.photo),loadImg(r.mask)]);delete r.photo;delete r.mask;
+  if(PARTS.size>=12)PARTS.delete(PARTS.keys().next().value);
+  PARTS.set(n.id,r);return r}
+/* Put a preview of photo n into element `id`, saying what the Pi is doing meanwhile. Returns the measurements. */
+async function showPreview(id,n,cfg,fav,wanted){
+  const box=$(id),t0=Date.now();let timer=null;
+  if(!PARTS.has(n.id)){
+    box.innerHTML=`<div class="empty small"><span class="spin"></span><span class="what">Asking the frame…</span><br><span class="secs"></span></div>`;
+    timer=setInterval(async()=>{if(!wanted()){clearInterval(timer);return}
+      const p=await api("/api/progress"),w=box.querySelector(".what"),s=box.querySelector(".secs");if(!w||!timer)return;
+      w.textContent=p.offline?p.reason:(p.stage?p.stage[0].toUpperCase()+p.stage.slice(1)+"…":"Waiting for the frame…");
+      s.textContent=Math.round((Date.now()-t0)/1000)+" s"},1000)}
+  let r;
+  try{cfg=Object.assign({},await getSettings(),cfg||{});r=await getParts(n);
+    if(r.ok&&wanted()){const c=await drawPanel(r,cfg,n.sci,n.common||"",fav);if(wanted())box.replaceChildren(c)}}
+  catch(e){r={ok:false,reason:"Couldn't draw the preview: "+e.message}}
+  finally{clearInterval(timer);timer=null}
+  if(!r.ok){if(wanted()&&!r.stale)box.innerHTML=`<div class="empty small">${esc(r.reason)}</div>`;return null}
+  return r}
+function skipReason(a,c){
+  if(a.print)return null;
+  if(a.bird<c.min_bird_fraction)return`bird too small (${pct(a.bird)} of the photo)`;
+  if(a.bird>c.max_bird_fraction)return`cut-out failed (${pct(a.bird)} of the photo)`;
+  if(a.sure<c.min_cutout_sure)return`unsure what is bird and what is background (${pct(a.sure)} sure)`;
+  if(a.edge>c.max_edge_cut)return`bird cut off at the ${a.side} of the photo (${pct(a.edge)})`;
+  if(a.straight>c.max_straight_bottom)return`straight cut along the bottom, part of the bird hidden? (${a.straight.toFixed(2)})`;
+  if(a.sharp<c.min_sharpness)return`too blurry (${a.sharp.toFixed(1)})`;
+  return null}
+function pixels(img,sx,sy,sw,sh,w,h){const c=document.createElement("canvas");c.width=w;c.height=h;
+  const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(img,sx,sy,sw,sh,0,0,w,h);return g.getImageData(0,0,w,h).data}
+/* Gaussian blur as three box blurs, the way Pillow does it */
+function blur(src,w,h,sigma){
+  const s2=sigma*sigma/3,L=Math.sqrt(12*s2+1),l=Math.floor((L-1)/2);
+  const a=(2*l+1)*(l*(l+1)-3*s2)/(6*(s2-(l+1)*(l+1))),full=2*(l+a)+1;
+  const line=(inp,out,off,step,n)=>{const at=i=>inp[off+step*Math.max(0,Math.min(n-1,i))];
+    let sum=0;for(let i=-l;i<=l;i++)sum+=at(i);
+    for(let i=0;i<n;i++){out[off+step*i]=(sum+a*(at(i-l-1)+at(i+l+1)))/full;sum+=at(i+l+1)-at(i-l)}};
+  let x=Float32Array.from(src),y=new Float32Array(src.length);
+  for(let k=0;k<3;k++){for(let j=0;j<h;j++)line(x,y,j*w,1,w);[x,y]=[y,x]}
+  for(let k=0;k<3;k++){for(let i=0;i<w;i++)line(x,y,i,w,h);[x,y]=[y,x]}
+  return x}
+function ditherInk(a,w,h,kind){
+  const taps=TAPS[kind]||TAPS.atkinson,out=new Uint8Array(w*h).fill(1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=(y*w+x)*3;let r=a[i],g=a[i+1],b=a[i+2];if(r>=254.5&&g>=254.5&&b>=254.5)continue;
+    if(kind==="fs"){r=r<0?0:r>255?255:r;g=g<0?0:g>255?255:g;b=b<0?0:b>255?255:b}
+    let best=1e18,bi=0;
+    for(let k=0;k<6;k++){const c=INK[k],rm=(r+c[0])/2,dr=r-c[0],dg=g-c[1],db=b-c[2];
+      const d=(2+rm/256)*dr*dr+4*dg*dg+(2+(255-rm)/256)*db*db;if(d<best){best=d;bi=k}}
+    out[y*w+x]=bi;const c=INK[bi],er=r-c[0],eg=g-c[1],eb=b-c[2];
+    for(const[dx,dy,s]of taps){const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy>=h)continue;const j=(yy*w+xx)*3;a[j]+=er*s;a[j+1]+=eg*s;a[j+2]+=eb*s}}
+  return out}
+async function drawPanel(P,cfg,sci,common,fav){
+  const tall=cfg.orientation==="portrait",W=tall?480:800,H=tall?800:480,band=tall?176:112,bw=W,bh=H-band;
+  const[x0,y0,x1,y1]=P.box,w=P.photoImg.width,h=P.photoImg.height,pad=Math.floor(.06*Math.max(x1-x0,y1-y0));
+  const cx=Math.max(0,x0-pad),cy=Math.max(0,y0-pad),cw=Math.min(w,x1+pad)-cx,ch=Math.min(h,y1+pad)-cy;
+  const fill=tall?cfg.bird_fill_portrait:cfg.bird_fill,s=Math.min(bw*fill/cw,bh*fill/ch);
+  const tw=Math.max(1,Math.floor(cw*s)),th=Math.max(1,Math.floor(ch*s)),n=tw*th;
+  const px=pixels(P.photoImg,cx,cy,cw,ch,tw,th),kx=P.maskImg.width/w,ky=P.maskImg.height/h;
+  const mk=pixels(P.maskImg,cx*kx,cy*ky,cw*kx,ch*ky,tw,th);
+  // mask: firm edge, pulled in 1 px
+  const m0=new Float32Array(n);let m=new Float32Array(n);
+  for(let i=0;i<n;i++)m0[i]=Math.max(0,Math.min(1,(mk[i*4]/255-.35)/.3));
+  for(let y=0;y<th;y++)for(let x=0;x<tw;x++){let v=1;
+    for(let j=Math.max(0,y-1);j<=Math.min(th-1,y+1);j++)for(let i=Math.max(0,x-1);i<=Math.min(tw-1,x+1);i++)v=Math.min(v,m0[j*tw+i]);m[y*tw+x]=v}
+  if(P.print)for(let i=0;i<n;i++)m[i]=mk[i*4]/255;else m=blur(m,tw,th,.8);      // drawings are already cut out
+  const rim=Math.max(3,Math.floor(.012*Math.max(x1-x0,y1-y0)*cfg.rim_scale))*s,inner=blur(m,tw,th,rim);
+  // colour, contrast, mid-tones, sharpening
+  const mild=v=>P.print?1+(v-1)*.35:v,sat=mild(P.chroma>.22?cfg.sat_colourful:cfg.sat_drab),contrast=mild(cfg.contrast),clip=v=>v<0?0:v>255?255:v;
+  const ch3=[0,1,2].map(()=>new Float32Array(n));
+  for(let i=0;i<n;i++){const r=px[i*4],g=px[i*4+1],b=px[i*4+2],grey=.299*r+.587*g+.114*b;
+    [r,g,b].forEach((v,c)=>{v=clip(grey+(v-grey)*sat);v=clip(P.middle+(v-P.middle)*contrast);ch3[c][i]=Math.floor(255*Math.pow(Math.floor(v)/255,cfg.gamma))})}
+  const soft=ch3.map(c=>blur(c,tw,th,Math.min(2,Math.max(.6,1.2*s))));
+  const art=new Float32Array(bw*bh*3).fill(255),ox=Math.floor((bw-tw)/2),oy=Math.floor((bh-th)*(tall?.66:.5))+4;
+  for(let y=0;y<th;y++){if(y+oy>=bh)break;for(let x=0;x<tw;x++){const i=y*tw+x,shade=P.print?1:1-cfg.rim_strength*Math.max(0,Math.min(1,(1-inner[i])*2.2))*m[i];
+    const v=[0,1,2].map(c=>{const a=ch3[c][i],d=a-soft[c][i];return clip((Math.abs(d)>2?clip(a+d*.7):a)*shade*m[i]+255*(1-m[i]))});
+    if(Math.min(...v)<=238){const j=((y+oy)*bw+x+ox)*3;art[j]=Math.floor(v[0]);art[j+1]=Math.floor(v[1]);art[j+2]=Math.floor(v[2])}}}
+  const ink=new Uint8Array(W*H).fill(1);ink.set(ditherInk(art,bw,bh,cfg.dither));
+  // words, crisp black
+  const files=cfg._fonts||{},[fs,fc,fr]=await Promise.all([font(files[cfg.name_font]||files.script),font("Lora-Medium.ttf"),font("SourceSans3-SemiBold.ttf")]);
+  const t=document.createElement("canvas");t.width=W;t.height=H;const g=t.getContext("2d",{willReadFrequently:true});g.textAlign="center";
+  const fit=(f,txt,max,size)=>{for(;size>18;size-=2){g.font=`${size}px ${f}`;if(g.measureText(txt).width<=max)break}return size};
+  const put=(txt,f,size,y,top)=>{g.font=`${size}px ${f}`;const b=g.measureText(txt);g.fillText(txt,W/2,top?y+b.actualBoundingBoxAscent:y-b.actualBoundingBoxDescent)};
+  let size=fit(fs,sci,W-40,62),lines=[sci];
+  if(size<40&&sci.includes(" ")){const k=sci.indexOf(" ");lines=[sci.slice(0,k),sci.slice(k+1)];size=Math.min(...lines.map(l=>fit(fs,l,W-40,56)))}
+  let y=H-band+4;for(const l of lines){put(l,fs,size,y,true);y+=Math.floor(size*.95)}
+  if(cfg.show_common)put(common+"  ·  heard 7:42 AM",fc,fit(fc,common+"  ·  heard 12:00 PM",W-24,24),H-30);
+  if(cfg.show_credit&&P.credit)put(P.credit,fr,fit(fr,P.credit,W-20,16),H-6);
+  const words=g.getImageData(0,0,W,H);for(let i=0;i<W*H;i++)if(words.data[i*4+3]>cfg.text_threshold)ink[i]=0;
+  if(fav&&cfg.mark_favorites){g.clearRect(0,0,W,H);g.beginPath();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?13*.42:13;g.lineTo(W-26+r*Math.cos(a),26-r*Math.sin(a))}g.fill();
+    const d=g.getImageData(0,0,W,H).data;for(let i=0;i<W*H;i++)if(d[i*4+3]>127)ink[i]=3}
+  for(let i=0;i<W*H;i++){const c=INK[ink[i]];words.data.set([c[0],c[1],c[2],255],i*4)}
+  g.putImageData(words,0,0);return t}
+
+/* ---------- logs ---------- */
+let logLast=0,logBusy=false;
+async function loadLogs(){
+  if(logBusy)return;logBusy=true;
+  try{const r=await api("/api/logs",{after:logLast}),box=$("log");
+    if(!r.lines){$("log-sys").textContent=r.reason||"Couldn't load the log.";return}
+    if(r.lines.length&&r.lines[0][0]<=logLast){box.textContent=""}            // the frame restarted: start over
+    const stay=$("log-follow").checked;
+    for(const[n,level,text]of r.lines){const d=document.createElement("div");d.className=level;d.textContent=text;box.append(d);logLast=n}
+    while(box.childElementCount>3000)box.firstChild.remove();
+    if(stay&&r.lines.length)box.scrollTop=box.scrollHeight;
+    const u=r.uptime,up=u<120?u+" s":u<7200?Math.round(u/60)+" min":Math.round(u/3600)+" h",m=r.memory;
+    $("log-sys").textContent=`Version ${r.version} · running for ${up}`+(m.used?` · using ${m.used} MB, ${m.free} of ${m.total} MB free`:"")+(r.stage?` · now: ${r.stage} (${Math.round(r.seconds)} s)`:" · idle")}
+  finally{logBusy=false}}
+setInterval(()=>{if(document.visibilityState==="visible"&&$("v-logs").classList.contains("on"))loadLogs()},2000);
+$("log-bad").onchange=e=>{$("log").classList.toggle("bad",e.target.checked);$("log").scrollTop=$("log").scrollHeight};
+$("log-copy").onclick=()=>{ // works without https, unlike navigator.clipboard
+  const r=document.createRange();r.selectNodeContents($("log"));const s=getSelection();s.removeAllRanges();s.addRange(r);
+  const ok=document.execCommand("copy");s.removeAllRanges();flash("log-msg",ok?"Copied.":"Couldn't copy; use the download link.",ok)};
+
 /* ---------- photo sheet ---------- */
 let PH=null;
 function openPhoto(p){PH=p;$("sheet").classList.add("on");$("sh-title").textContent=(SP.common||SP.sci);
   $("sh-orig").src=p.thumb;$("sh-credit").innerHTML=esc(p.credit)+(p.page?` · <a href="${esc(p.page)}" target="_blank" rel="noopener">photo page</a>`:"");
   sheetButtons();$("sh-msg").textContent="";$("sh-warn").innerHTML="";$("sh-info").textContent="";
-  $("sh-mat").innerHTML=`<div class="empty"><span class="spin"></span>Making a preview…<br><span class="small">takes a few seconds on the Pi</span></div>`;
-  api("/api/preview",{sci:SP.sci,common:SP.common,id:p.id}).then(r=>{if(PH!==p)return;
-    if(!r.ok){$("sh-mat").innerHTML=`<div class="empty">${esc(r.reason)}</div>`;return}
-    $("sh-mat").innerHTML=`<img src="${r.frame}" alt="Preview on the frame">`;
-    $("sh-info").textContent=`Preview, as the frame would show it (${r.seconds}s)`;
-    if(r.info.would_skip&&!p.allowed&&!p.custom){
-      $("sh-warn").innerHTML=`<div class="warn">The frame skips this photo automatically: ${esc(r.info.would_skip)}.<div class="row" style="margin-top:8px"><button class="b" id="sh-allow">Allow it anyway</button></div></div>`;
+  const photo={sci:SP.sci,common:SP.common,id:p.id};LASTPHOTO={...photo,full:p.full||p.thumb};
+  showPreview("sh-mat",photo,null,p.favorite,()=>PH===p).then(r=>{if(!r||PH!==p)return;
+    $("sh-info").textContent=r.print?"As the frame would show it. This drawing is already cut out.":`As the frame would show it. Sharpness ${r.sharp.toFixed(1)}, bird fills ${pct(r.bird)} of the photo.`;
+    const why=skipReason(r,SET);
+    if(why&&!p.allowed&&!p.custom){
+      $("sh-warn").innerHTML=`<div class="warn">The frame skips this photo automatically: ${esc(why)}.<div class="row" style="margin-top:8px"><button class="b" id="sh-allow">Allow it anyway</button></div></div>`;
       $("sh-allow").onclick=()=>edit("/api/allow",{id:p.id,on:true},"allowed",true,"Allowed. It can be shown now.")}})}
 function sheetButtons(){const p=PH;$("sh-fav").textContent=p.favorite?"★ Favourite":"☆ Favourite";$("sh-fav").classList.toggle("fav-on",p.favorite);
   $("sh-hide").textContent=p.hidden?"Unhide":"Hide this photo";$("sh-del").style.display=p.custom?"":"none"}
@@ -433,12 +716,11 @@ function closeSheet(){$("sheet").classList.remove("on");PH=null}
 $("sh-close").onclick=closeSheet;$("sheet").onclick=e=>{if(e.target.id==="sheet")closeSheet()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
 
-/* ---------- settings ---------- */
+/* ---------- adjust (how the picture looks) and settings (how the frame behaves) ---------- */
 const pct=v=>Math.round(v*100)+"%";
 const offAtMax=v=>v>=1?"off":pct(v);
 const G=[
- {t:"How the picture looks",k:[
-  ["orientation","select","Orientation",[["portrait","Portrait (tall)"],["landscape","Landscape (wide)"]]],
+ {tab:"adjust",t:"How the picture looks",k:[
   ["name_font","select","Font for the scientific name",[["script","Script"],["formal-script","Formal script"],["italic-serif","Italic serif (Garamond)"],["italic-lora","Italic serif (Lora)"],["thin-script","Thin script"]]],
   ["sat_colourful","range","Colour boost, colourful birds",0.8,2.2,0.05],
   ["sat_drab","range","Colour boost, grey and brown birds",0.6,1.8,0.05],
@@ -447,40 +729,55 @@ const G=[
   ["rim_strength","range","Shading around the bird's outline",0,0.6,0.02,null,"Helps white bellies stand out from the white background."],
   ["bird_fill_portrait","range","Bird size (portrait)",0.5,1,0.01,pct],
   ["bird_fill","range","Bird size (landscape)",0.5,0.98,0.01,pct],
-  ["dither","select","Dot pattern",[["atkinson","Atkinson (crisper)"],["fs","Floyd–Steinberg (smoother browns and greys)"]]],
+  ["dither","select","Dot pattern",[["fs","Floyd–Steinberg (truest colours)"],["atkinson","Atkinson (bolder, less shading)"]]],
   ["text_threshold","range","Text weight (lower = bolder)",30,200,5]]},
- {t:"Text on the frame",k:[
+ {tab:"adjust",t:"Text on the frame",k:[
   ["show_common","bool","Show the common name and the time it was heard"],
   ["show_credit","bool","Show the photographer's name",null,null,null,null,"Most photos are licensed CC BY, which asks for the photographer to be credited."],
   ["mark_favorites","bool","Put a small red star on favourite photos"]]},
- {t:"The frame's buttons",k:[
+ {tab:"settings",t:"What the frame shows",k:[
+  ["arrangement","select","Layout",[["single","One bird: the last one heard"],["collage","Collage: all the birds heard lately"]]],
+  ["photo_sources","checks","Pictures from",[["audubon","Audubon's drawings (1827–38, about 190 species)"],["prints","Other old bird prints (Gould, Fuertes and others)"],["wikipedia","Wikipedia photos (a few good portraits per bird)"],["inaturalist","iNaturalist photos (many more, varied)"]],null,null,null,"Tick one, or several to mix them. If a bird isn't in any of them, the frame uses another source."],
+  ["collage_hours","select","Collage: birds heard in the last",[["6","6 hours"],["12","12 hours"],["24","24 hours"],["72","3 days"],["168","7 days"]]],
+  ["collage_max","range","Collage: at most this many birds",2,14,1,null,"The newest ones are kept. More birds means smaller birds."]]},
+ {tab:"settings",t:"How the frame hangs",k:[
+  ["orientation","select","Orientation",[["portrait","Portrait (tall)"],["landscape","Landscape (wide)"]]],
+  ["portrait_rotate","select","Which way up (portrait only; after a restart)",[["90","Turned one way (90°)"],["270","Turned the other way (270°)"]]]]},
+ {tab:"settings",t:"The frame's buttons",k:[
   ["btn_A","button","Button A"],["btn_B","button","Button B"],["btn_C","button","Button C"],["btn_D","button","Button D"]],
   extra:`<p class="small muted">The letters A–D are printed next to the buttons on the Inky's board. Changes work right away.</p>`},
- {t:"Photos the frame skips by itself",k:[
+ {tab:"adjust",t:"Photos the frame skips by itself",k:[
   ["min_sharpness","range","Skip blurry photos (higher = stricter)",0,40,1],
   ["min_bird_fraction","range","Skip photos where the bird is tiny",0,0.3,0.01,pct],
   ["max_edge_cut","range","Skip birds cut off by the photo's edge",0.02,1,0.01,offAtMax,"Lower = stricter. All the way right turns it off."],
-  ["max_straight_bottom","range","Skip birds with a straight cut along the bottom",0.1,1,0.01,offAtMax,"Catches bellies hidden behind a branch or feeder. Lower = stricter; all the way right turns it off."]],
+  ["max_straight_bottom","range","Skip birds with a straight cut along the bottom",0.1,1,0.01,offAtMax,"Catches bellies hidden behind a branch or feeder. Lower = stricter; all the way right turns it off."],
+  ["min_cutout_sure","range","Skip cut-outs that look unsure",0,0.95,0.01,null,"Catches shredded or half-missing birds. Higher = stricter; all the way left turns it off."]],
   extra:`<button class="b" id="clr">Give skipped photos another chance</button>`},
- {t:"Choosing photos",k:[
+ {tab:"settings",t:"Choosing photos",k:[
   ["favorite_share","range","How often to show a favourite (when a bird has some)",0,1,0.05,pct],
-  ["licenses","checks","Photo licences to use",[["cc0","CC0 (no credit needed)"],["cc-by","CC BY (credit the photographer)"],["cc-by-nc","CC BY-NC (credit, non-commercial)"]]]]},
- {t:"When the picture changes",k:[
+  ["licenses","checks","Licences to use from iNaturalist",[["cc0","CC0 (no credit needed)"],["cc-by","CC BY (credit the photographer)"],["cc-by-sa","CC BY-SA (credit, share alike)"],["cc-by-nc","CC BY-NC (credit, non-commercial)"],["cc-by-nc-sa","CC BY-NC-SA (both)"]]]]},
+ {tab:"settings",t:"When the picture changes",k:[
+  ["change_on","select","Change the picture",[["detection","Only when a bird is heard (even the same one again)"],["timer","On a timer"]]],
+  ["change_seconds","minutes","On a timer: every",5,240,5,null,"Shows another picture of the last bird heard, or new pictures in the collage."],
   ["min_confidence","range","Only birds BirdNET-Pi is at least this sure of",0.5,0.99,0.01,pct],
-  ["min_refresh_seconds","minutes","Wait at least this long between changes",3,120,1,null,"The panel maker asks for at least 3 minutes between refreshes."],
+  ["min_refresh_seconds","minutes","When a bird is heard: wait at least this long between changes",3,120,1,null,"If more birds are heard meanwhile, the last one is shown after the wait. The panel maker asks for at least 3 minutes between refreshes."],
   ["quiet_hours","quiet","Don't change the picture at night"],
   ["ignore","lines","Never show these (one name per line, as BirdNET-Pi writes them)"]]},
- {t:"Advanced",k:[
-  ["portrait_rotate","select","Which way up the frame hangs (after a restart)",[["90","Turned one way (90°)"],["270","Turned the other way (270°)"]]],
+ {tab:"settings",t:"This web page",k:[
   ["webui_password","password","Password for this page (blank = none)",null,null,null,null,"Any user name works. Takes effect right away."]]}];
-let SET=null,setBuilt=false;
-async function loadSettings(){SET=await api("/api/settings");setBuilt=true;buildSettings();setPreviewEmpty()}
-function buildSettings(){
-  $("set-groups").innerHTML=G.map(g=>`<div class="card"><h2>${g.t}</h2>${g.k.map(field).join("")}${g.extra||""}</div>`).join("");
-  G.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
-    if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty()}}
-    else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=dirty)}));
-  const c=$("clr");if(c)c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("set-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
+let SET=null;
+const FORM={adjust:{id:"adj",built:false},settings:{id:"set",built:false}};
+async function openForm(tab){
+  const F=FORM[tab];
+  if(!F.built){try{await getSettings()}catch(e){flash(F.id+"-msg",e.message);return}F.built=true;buildForm(tab)}
+  if(tab==="adjust")preview()}
+function buildForm(tab){
+  const id=FORM[tab].id,groups=G.filter(g=>g.tab===tab);
+  $(id+"-groups").innerHTML=groups.map(g=>`<div class="card"><h2>${g.t}</h2>${g.k.map(field).join("")}${g.extra||""}</div>`).join("");
+  groups.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
+    if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty(tab)}}
+    else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=()=>dirty(tab))}));
+  const c=$("clr");if(c&&tab==="adjust")c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("adj-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
 }
 function show(k,type,v,fmt){v=+v;if(type==="minutes")return v+" min";return fmt?fmt(v):(Math.round(v*100)/100)}
 function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hint?`<div class="hint">${hint}</div>`:"";
@@ -488,14 +785,14 @@ function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hi
   if(type==="minutes"){const m=Math.round(v/60);return `<div class="field"><label for="f_${k}">${label}<span id="v_${k}">${m} min</span></label><input type="range" id="f_${k}" min="${a}" max="${b}" step="${c}" value="${m}">${h}</div>`}
   if(type==="select")return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${a.map(([val,t])=>`<option value="${val}" ${String(v)===val?"selected":""}>${t}</option>`).join("")}</select>${h}</div>`;
   if(type==="bool")return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="f_${k}" ${v?"checked":""}> ${label}</label>${h}</div>`;
-  if(type==="checks")return `<div class="field"><label>${label}</label>${a.map(([val,t])=>`<label class="check"><input type="checkbox" data-k="${k}" value="${val}" ${v.includes(val)?"checked":""}> ${t}</label>`).join("")}</div>`;
+  if(type==="checks")return `<div class="field"><label>${label}</label>${a.map(([val,t])=>`<label class="check"><input type="checkbox" data-k="${k}" value="${val}" ${v.includes(val)?"checked":""}> ${t}</label>`).join("")}${h}</div>`;
   if(type==="quiet"){const on=v&&v.length===2;return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="q_on" ${on?"checked":""}> ${label}</label><div class="row"><div class="grow"><span class="small muted">From</span><input type="time" data-k="${k}" id="q_a" value="${on?v[0]:"22:00"}"></div><div class="grow"><span class="small muted">Until</span><input type="time" data-k="${k}" id="q_b" value="${on?v[1]:"06:00"}"></div></div></div>`}
-  if(type==="button"){const cur=(SET.buttons||{})[k.slice(4)]||"none";const opts=[["next","Next photo"],["favorite","Favourite"],["skip","Skip (hide photo)"],["stats","Stats page"],["prev","Previous bird"],["none","Nothing"]];
+  if(type==="button"){const cur=(SET.buttons||{})[k.slice(4)]||"none";const opts=[["next","Next photo"],["favorite","Favourite"],["skip","Skip (hide photo)"],["stats","Stats page"],["prev","Previous bird"],["layout","One bird / collage"],["none","Nothing"]];
     return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select></div>`}
   if(type==="lines")return `<div class="field"><label>${label}</label><textarea data-k="${k}" id="f_${k}">${esc((v||[]).join("\n"))}</textarea></div>`;
   if(type==="password")return `<div class="field"><label>${label}</label><input type="password" data-k="${k}" id="f_${k}" value="${esc(v)}" autocomplete="new-password">${h}</div>`;
   return ""}
-function collect(){const s={};G.forEach(g=>g.k.forEach(([k,type])=>{
+function collect(tab){const s={};G.filter(g=>g.tab===tab).forEach(g=>g.k.forEach(([k,type])=>{
   if(type==="range")s[k]=+$("f_"+k).value;
   else if(type==="minutes")s[k]=+$("f_"+k).value*60;
   else if(type==="select")s[k]=$("f_"+k).value;
@@ -506,24 +803,35 @@ function collect(){const s={};G.forEach(g=>g.k.forEach(([k,type])=>{
   else if(type==="password")s[k]=$("f_"+k).value
   else if(type==="button"){s.buttons=s.buttons||{};s.buttons[k.slice(4)]=$("f_"+k).value}}));
   if(s.portrait_rotate!==undefined)s.portrait_rotate=+s.portrait_rotate;return s}
-let pvTimer=null;
-function dirty(){flash("set-msg","Not saved yet.");clearTimeout(pvTimer);pvTimer=setTimeout(preview,900)}
-function setPreviewEmpty(){if(!(ST&&ST.showing&&ST.showing.id))$("set-mat").innerHTML=`<div class="empty small">Show a bird on the frame first; the preview uses that photo.</div>`;else preview()}
-async function preview(){const n=ST&&ST.showing;if(!n||!n.id){setPreviewEmpty();return}
-  $("set-info").innerHTML=`<span class="spin"></span>Rendering…`;
-  const r=await api("/api/preview",{sci:n.sci,common:n.common,id:n.id,settings:collect()});
-  if(!r.ok){$("set-info").textContent=r.reason;return}
-  $("set-mat").innerHTML=`<img src="${r.frame}" alt="Preview">`;
-  const o=n.full||n.thumb;$("set-orig").innerHTML=o?`<div class="small muted" style="margin-bottom:4px">Original photo</div><a href="${esc(o)}" target="_blank" rel="noopener"><img src="${esc(o)}" alt="Original photo"></a>`:"";
-  $("set-info").textContent=r.info.would_skip?`With these settings this photo would be skipped: ${r.info.would_skip}.`:`${n.common} · sharpness ${r.info.sharp}, edge ${pct(r.info.edge)}, straight bottom ${r.info.straight}`}
-$("set-prev").onclick=preview;
+let pvTimer=null,pvRun=0;
+function dirty(tab){flash(FORM[tab].id+"-msg","Not saved yet.");if(tab==="adjust"){clearTimeout(pvTimer);pvTimer=setTimeout(preview,30)}}
+async function previewPhoto(){const n=ST&&ST.showing;if(n&&n.id)return n;if(LASTPHOTO)return LASTPHOTO;
+  const b=ST&&ST.collage&&ST.collage[0];if(!b)return null;                  // collage: try settings on its first bird
+  const r=await api("/api/species",{sci:b.sci,common:b.common}),p=(r.photos||[]).find(p=>p.id===b.id);
+  return p?LASTPHOTO={sci:b.sci,common:b.common,id:p.id,full:p.full}:null}
+async function preview(){
+  if(!ST)await status();
+  const n=await previewPhoto(),run=++pvRun;
+  if(!n){$("adj-orig").removeAttribute("src");$("adj-mat").innerHTML=`<div class="empty small">Open any bird photo first; the preview will use it.</div>`;return}
+  if($("adj-orig").getAttribute("src")!==(n.full||n.thumb))$("adj-orig").src=n.full||n.thumb;
+  const cfg=Object.assign({},SET,collect("adjust"));
+  const r=await showPreview("adj-mat",n,cfg,n.favorite,()=>run===pvRun);if(!r||run!==pvRun)return;
+  const why=skipReason(r,cfg);
+  $("adj-info").textContent=why?`With these settings this photo would be skipped: ${why}.`:`${n.common||n.sci} · sharpness ${r.sharp.toFixed(1)}, edge ${pct(r.edge)}, straight bottom ${r.straight}`}
 document.querySelectorAll(".set-preview").forEach(el=>el.onclick=e=>{if(matchMedia("(max-width:800px)").matches)e.currentTarget.classList.toggle("big")});
-async function save(redraw){const r=await api("/api/save",{settings:collect(),redraw});
-  if(!r.ok){flash("set-msg",r.reason);return}
-  SET=Object.assign(SET,collect());
+async function save(tab,redraw){
+  const id=FORM[tab].id+"-msg",s=collect(tab);
+  if(tab==="settings"){const is=k=>JSON.stringify(s[k])!==JSON.stringify(SET[k]);      // these show on the frame right away
+    s.collage_hours=+s.collage_hours;
+    const collage=s.arrangement==="collage";
+    redraw=["arrangement","orientation"].some(is)||(collage&&["photo_sources","collage_hours","collage_max"].some(is))||(is("photo_sources")&&"new")}
+  const r=await api("/api/save",{settings:s,redraw});
+  if(!r.ok){flash(id,r.reason);return}
+  Object.assign(SET,s);
   let t=r.changed.length?"Saved.":"Nothing changed.";if(redraw&&r.changed.length)t+=r.reason?" "+r.reason:" The frame will update in about 30 seconds.";
-  if(r.restart)t+=" Some changes need a restart of the frame.";flash("set-msg",t,true);if(redraw)pollUntil=Date.now()+120000}
-$("set-save").onclick=()=>save(false);$("set-save-draw").onclick=()=>save(true);
-$("set-reset").onclick=()=>{buildSettings();flash("set-msg","Changes undone.",true);preview()};
+  if(r.restart)t+=" Some changes need a restart of the frame.";flash(id,t,true);if(redraw)pollUntil=Date.now()+120000}
+$("adj-save").onclick=()=>save("adjust",false);$("adj-save-draw").onclick=()=>save("adjust",true);$("set-save").onclick=()=>save("settings",false);
+$("adj-reset").onclick=()=>{buildForm("adjust");flash("adj-msg","Changes undone.",true);preview()};
+$("set-reset").onclick=()=>{buildForm("settings");flash("set-msg","Changes undone.",true)};
 </script>
 </body></html>
