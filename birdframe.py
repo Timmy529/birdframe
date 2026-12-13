@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-birdframe.py v5.4 - BirdNET-Pi e-ink picture frame.
+birdframe.py v5.4.1 - BirdNET-Pi e-ink picture frame.
 
 Every time BirdNET-Pi hears a bird, the frame pulls a fresh, openly licensed
 Wikipedia or iNaturalist photo of that species, cuts the bird out onto white "paper",
@@ -44,7 +44,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 log = logging.getLogger("birdframe")
-VERSION = "5.4"
+VERSION = "5.4.1"
 
 DEFAULTS = {
     "display": "auto",               # auto | inky | waveshare | none
@@ -1256,13 +1256,9 @@ class Panel:
         if self.kind != "none":
             stage("sending the picture to the panel (it flashes for about 30 s; that's normal)")
         if self.kind == "inky":
-            buf = getattr(self.dev, "buf", None)
-            idx = np.array(idx_img, np.uint8)
-            lut = np.array([getattr(self.dev, n) for n, _ in INKS], np.uint8)
-            if buf is not None and buf.shape == idx.shape:
-                buf[:, :] = lut[idx]
-            else:
-                self.dev.set_image(pure_rgb(idx_img), saturation=1.0)
+            # Let the driver turn inks into the panel's own numbers: its BLUE and GREEN constants
+            # aren't them on Spectra 6. At saturation 0 its palette is exactly PURE, so no dot changes.
+            self.dev.set_image(pure_rgb(idx_img), saturation=0.0)
             self.dev.show()
         elif self.kind == "waveshare":
             self.dev.init()

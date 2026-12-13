@@ -1,5 +1,6 @@
-BIRD FRAME v5.4
+BIRD FRAME v5.4.1
 ===============
+New in v5.4.1: blue and green now come out right on the panel (blue was missing, green came out blue).
 New in v5.4: each bird has one current picture, the same on its own, in the collage and on the
 Collage page.
 New in v5.3: Audubon's drawings and other old bird prints as picture sources, and a collage
