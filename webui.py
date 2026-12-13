@@ -23,10 +23,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from PIL import Image
 
 import birdframe as bf
+import updater
 
 FRAME = None                     # the running birdframe.Frame
 STARTED = time.time()
-QUIET = {"status", "collage", "settings", "logs", "progress"}    # asked for all the time: not logged unless slow
+QUIET = {"status", "update", "collage", "settings", "logs", "progress"}    # asked for all the time: not logged unless slow
 MAX_UPLOAD = 30 * 1024 * 1024
 
 
@@ -149,16 +150,9 @@ class Api:
         # what's on the frame stays as it is, so the page never disagrees with it
         cur = self.f.current
         on_frame = any(b["sci"] == sci for b in self.f.collage) if self.f.mode == "collage" else bool(cur) and cur["det"][2] == sci
-        photo, found = self.f.collage_picture(sci, common, new=bool(req.get("again")) and not on_frame)
+        photo = self.f.collage_photo(sci, common, new=bool(req.get("again")) and not on_frame)
         if not photo:
             return {"ok": False, "reason": f"No usable picture of {common or sci}."}
-        f = self.src.dir / "cutouts" / f"{photo['id']}.webp"
-        if not f.exists():
-            b = io.BytesIO()
-            bf.cut_out(found).save(b, "WEBP", quality=84)
-            bf.write_file(f, b.getvalue())
-        if self.src.state["picture"].get(sci) != photo["id"]:
-            self.src.mark_shown(sci, photo["id"], common)
         self.picked[sci] = {"id": photo["id"], "url": f"/cutout/{photo['id']}.webp", "credit": photo["credit"]}
         return {"ok": True, "pic": self.picked[sci], "on_frame": on_frame}
 
@@ -170,6 +164,7 @@ class Api:
         self.src.block(req["id"], req.get("on", True), sci=req.get("sci"))
         if req.get("on", True):
             self.f.prefetched.pop(req.get("sci"), None)
+        self.f.birds_changed.set()
         return {"ok": True}
 
     def allow(self, req):
@@ -240,12 +235,41 @@ class Api:
 
     def save(self, req):
         changed = self.f.update_settings(clean_settings(req.get("settings") or {}))
-        msg = ""
+        msg, changes = "", set(changed)
+        remake = "pictures" if changes & {"photo_sources", "source_shares"} else "colours" if changes & set(bf.LOOK) else ""
         if req.get("redraw") == "stats":
             msg = self.f.request("show_stats")
         elif req.get("redraw") and self.f.current:
             msg = self.f.request("new" if req["redraw"] == "new" else "redraw")
-        return {"ok": True, "changed": changed, "restart": self.f.restart_needed, "reason": msg}
+        return {"ok": True, "changed": changed, "restart": self.f.restart_needed, "reason": msg, "remake": remake}
+
+    # updates (see updater.py)
+    def update(self, _):
+        return {"ok": True, **updater.status()}
+
+    def update_check(self, req):
+        try:
+            return {"ok": True, **updater.status(), **updater.check(max_age=0 if req.get("now") else 600)}
+        except updater.Problem as e:
+            return {"ok": False, "reason": str(e), **updater.status()}
+
+    def update_install(self, _):
+        return self._in_background(updater.install)
+
+    def update_undo(self, _):
+        return self._in_background(updater.undo)
+
+    def _in_background(self, job):
+        def run():
+            try:
+                job(lambda: updater.restart_service(self.f))
+            except Exception as e:
+                if not isinstance(e, updater.Problem):
+                    bf.log.exception("update failed")
+                updater.NOW.update(step="", error=str(e))
+        updater.NOW.update(step="starting", error="")
+        threading.Thread(target=run, daemon=True, name="update").start()
+        return {"ok": True}
 
     def clear_skipped(self, _):
         self.src.clear_rejections()
@@ -259,7 +283,9 @@ def clean_settings(s):
         if k not in bf.DEFAULTS:
             continue
         d = bf.DEFAULTS[k]
-        if isinstance(d, dict):
+        if k == "source_shares":
+            out[k] = {s: min(100, max(0, int(float(v[s])))) for s in bf.SOURCES if s in v} if isinstance(v, dict) else d
+        elif isinstance(d, dict):
             out[k] = {str(a): b for a, b in v.items()} if isinstance(v, dict) else d
         elif isinstance(d, bool):
             out[k] = bool(v)
@@ -276,12 +302,13 @@ def clean_settings(s):
     return out
 
 
-GETS = {"/api/status": "status", "/api/settings": "settings", "/api/progress": "progress"}
+GETS = {"/api/status": "status", "/api/update": "update", "/api/settings": "settings", "/api/progress": "progress"}
 POSTS = {"/api/search": "search", "/api/species": "species", "/api/parts": "parts", "/api/logs": "logs",
          "/api/favorite": "favorite", "/api/hide": "hide", "/api/allow": "allow", "/api/show": "show",
          "/api/action": "action", "/api/upload": "upload", "/api/remove": "remove", "/api/save": "save",
          "/api/clear_skipped": "clear_skipped", "/api/collage": "collage", "/api/collage_pick": "collage_pick",
-         "/api/gallery": "gallery", "/api/stats_preview": "stats_preview"}
+         "/api/gallery": "gallery", "/api/stats_preview": "stats_preview", "/api/update_check": "update_check",
+         "/api/update_install": "update_install", "/api/update_undo": "update_undo"}
 
 
 class Handler(BaseHTTPRequestHandler):

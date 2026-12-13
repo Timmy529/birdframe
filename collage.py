@@ -26,8 +26,10 @@ src/fugleramme/render/packing.py, https://github.com/arnegiacomo/fugleramme:
     OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
     DEALINGS IN THE SOFTWARE.
 """
+import functools
+
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 import birdframe as bf
 
@@ -102,6 +104,17 @@ def pack(masks, width, height, cling=0.8, pull=0.02):
 
 
 # ================================================================== drawing
+def _grow(mask, n):
+    """The mask made n pixels larger on every side (the same as a MaxFilter, but much quicker)."""
+    for _ in range(2):                           # sideways, then up and down
+        wide = mask.copy()
+        for k in range(1, n + 1):
+            wide[:, k:] |= mask[:, :-k]
+            wide[:, :-k] |= mask[:, k:]
+        mask = wide.T
+    return mask
+
+
 def _footprint(found, scale, name, font):
     """The room a bird takes at this scale, its name included: (mask, offset of the picture, centre of the name)."""
     size, box = bf.crop_size(found, scale)
@@ -116,9 +129,9 @@ def _footprint(found, scale, name, font):
     label = int(font.getlength(name)) + 8 if name else 0
     width = max(size[0], label) + 2 * GAP
     left = (width - size[0]) // 2
-    room = np.zeros((bottom + (NAME_SIZE + 6 if name else 0) + 2 * GAP, width), np.uint8)
-    room[GAP:GAP + bottom, left:left + size[0]] = shape[:bottom] * 255
-    room = np.array(Image.fromarray(room).filter(ImageFilter.MaxFilter(2 * GAP + 1))) > 0
+    room = np.zeros((bottom + (NAME_SIZE + 6 if name else 0) + 2 * GAP, width), bool)
+    room[GAP:GAP + bottom, left:left + size[0]] = shape[:bottom]
+    room = _grow(room, GAP)
     if name:                                     # the name sits under the middle of the bird, not of the picture
         cols = np.flatnonzero(shape.any(0))
         middle = left + int((cols[0] + cols[-1]) / 2) if len(cols) else width // 2
@@ -172,12 +185,16 @@ def render(birds, cfg, when=""):
     weight = np.minimum(weight, weight.min() * 2.2)
     pixels = np.array([b["found"]["bird"] * b["found"]["photo"].width * b["found"]["photo"].height for b in birds])
 
-    def attempt(share, style):
+    @functools.lru_cache(maxsize=2)              # the same for every style
+    def sized(share):
         scales = np.sqrt(room_w * room_h * share * weight / weight.sum() / pixels)
         for i, b in enumerate(birds):            # no bird bigger than the page
             (cw, ch), _ = bf.crop_size(b["found"], 1.0)
             scales[i] = min(scales[i], room_w * 0.94 / cw, (room_h - NAME_SIZE - 14) * 0.94 / ch)
-        prints = [_footprint(b["found"], s, n, font) for b, s, n in zip(birds, scales, names)]
+        return scales, [_footprint(b["found"], s, n, font) for b, s, n in zip(birds, scales, names)]
+
+    def attempt(share, style):
+        scales, prints = sized(share)
         spots = pack([p[0] for p in prints], room_w, room_h, *style)
         return spots and (scales, prints, spots)
 

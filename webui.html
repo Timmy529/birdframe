@@ -71,6 +71,8 @@ textarea{min-height:110px}
 .sec-row input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 .sec-row .arr{border:1px solid var(--line);background:#fff;border-radius:8px;width:36px;height:36px;font-size:16px;cursor:pointer}
 .sec-row .arr:disabled{opacity:.3}
+.src-row{flex-wrap:wrap}.src-row .how{flex:1 0 100%;display:flex;align-items:center;gap:10px;padding-left:32px;font-size:14px}
+.src-row .how input[type=range]{flex:1;width:auto;height:auto}.src-row .how output{width:112px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
 .uploader img{max-width:160px;border-radius:8px;display:block;margin-bottom:8px}
 /* sheet */
 .sheet{position:fixed;inset:0;background:#0009;z-index:20;display:none;align-items:flex-end;justify-content:center}
@@ -361,6 +363,7 @@ async function status(){
   else if(n)st.push(s.next_auto>0?`Changes when a bird is heard, at the earliest in ${Math.ceil(s.next_auto/60)} min.`:"Changes when the next bird is heard.");
   if(s.restart_needed)st.push("Some saved settings take effect after the frame restarts (unplug and plug back in, or run: sudo systemctl restart birdframe).");
   if(s.pending)st.push("A change is waiting for the panel to finish its last refresh.");
+  if(s.getting_ready)st.push(`Getting the day's birds ready for the collage in the background: ${s.getting_ready[0]+1} of ${s.getting_ready[1]}.`);
   if(s.note)st.push(s.note);
   $("nowstatus").textContent=st.join(" ");
   renderHeard(s);
@@ -472,7 +475,7 @@ $("co-frame").onclick=async()=>{const r=await api("/api/save",{settings:{arrange
 document.addEventListener("fullscreenchange",()=>{if(!document.fullscreenElement)kiosk(false)});
 let coSize=null;addEventListener("resize",()=>{clearTimeout(coSize);coSize=setTimeout(()=>{if(onCollage())arrange()},250)});
 setInterval(()=>{if(onCollage()&&document.visibilityState==="visible"&&!$("co-msg").textContent.startsWith("Getting"))loadCollage()},20000);
-function fromLink(){if(!location.hash.startsWith("#collage"))return;tab("collage");if(location.hash==="#collage-full")kiosk(true)}
+function fromLink(){if(location.hash==="#settings")return tab("settings");if(!location.hash.startsWith("#collage"))return;tab("collage");if(location.hash==="#collage-full")kiosk(true)}
 setTimeout(fromLink,0);addEventListener("hashchange",fromLink);
 
 /* ---------- birds ---------- */
@@ -738,7 +741,7 @@ const G=[
   ["mark_favorites","bool","Put a small red star on favourite photos"]]},
  {tab:"settings",t:"What the frame shows",k:[
   ["arrangement","select","Layout",[["single","One bird: the last one heard"],["collage","Collage: all the birds heard lately"]]],
-  ["photo_sources","checks","Pictures from",[["audubon","Audubon's drawings (1827–38, about 190 species)"],["prints","Other old bird prints (Gould, Fuertes and others)"],["wikipedia","Wikipedia photos (a few good portraits per bird)"],["inaturalist","iNaturalist photos (many more, varied)"]],null,null,null,"Tick one, or several to mix them. If a bird isn't in any of them, the frame uses another source."],
+  ["photo_sources","sources","Pictures from",[["audubon","Audubon's drawings","1827–38, about 190 species"],["prints","Other old bird prints","Gould, Fuertes and others"],["wikipedia","Wikipedia photos","A few good portraits per bird"],["inaturalist","iNaturalist photos","Many more, varied"]],null,null,null,"The sliders set how often each one is picked. If the one picked doesn't have the bird, the frame goes down the list from the top. Sources without a tick are never used: if no ticked one has the bird, the frame shows just its name and the collage leaves it out."],
   ["collage_hours","select","Collage: birds heard in the last",[["6","6 hours"],["12","12 hours"],["24","24 hours"],["72","3 days"],["168","7 days"]]],
   ["collage_max","range","Collage: at most this many birds",2,14,1,null,"The newest ones are kept. More birds means smaller birds."]]},
  {tab:"settings",t:"How the frame hangs",k:[
@@ -765,7 +768,10 @@ const G=[
   ["quiet_hours","quiet","Don't change the picture at night"],
   ["ignore","lines","Never show these (one name per line, as BirdNET-Pi writes them)"]]},
  {tab:"settings",t:"This web page",k:[
-  ["webui_password","password","Password for this page (blank = none)",null,null,null,null,"Any user name works. Takes effect right away."]]}];
+  ["webui_password","password","Password for this page (blank = none)",null,null,null,null,"Any user name works. Takes effect right away."]]},
+ {tab:"settings",t:"Updates",k:[],extra:`<p id="up-text" style="margin:0 0 10px">Looking for updates…</p>
+  <div class="row"><button class="b s" id="up-go" style="display:none">Update now</button><button class="b" id="up-check">Check for updates</button><button class="b" id="up-undo" style="display:none"></button></div>
+  <p class="small muted" style="margin:10px 0 0">Your settings, favourites and photos stay as they are. If a new version doesn't work, the frame goes back to the one before by itself.</p>`}];
 let SET=null;
 const FORM={adjust:{id:"adj",built:false},settings:{id:"set",built:false}};
 async function openForm(tab){
@@ -778,6 +784,8 @@ function buildForm(tab){
   groups.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
     if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty(tab)}}
     else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=()=>dirty(tab))}));
+  if(tab==="settings"){drawSources();$("up-check").onclick=()=>upCheck(true);$("up-go").onclick=()=>upRun("install");
+    $("up-undo").onclick=()=>{if(confirm("Go back to the version before the last update?"))upRun("undo")};UP.going?upShow({going:true}):upCheck()}
   const c=$("clr");if(c&&tab==="adjust")c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("adj-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
 }
 function show(k,type,v,fmt){v=+v;if(type==="minutes")return v+" min";return fmt?fmt(v):(Math.round(v*100)/100)}
@@ -787,18 +795,60 @@ function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hi
   if(type==="select")return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${a.map(([val,t])=>`<option value="${val}" ${String(v)===val?"selected":""}>${t}</option>`).join("")}</select>${h}</div>`;
   if(type==="bool")return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="f_${k}" ${v?"checked":""}> ${label}</label>${h}</div>`;
   if(type==="checks")return `<div class="field"><label>${label}</label>${a.map(([val,t])=>`<label class="check"><input type="checkbox" data-k="${k}" value="${val}" ${v.includes(val)?"checked":""}> ${t}</label>`).join("")}${h}</div>`;
+  if(type==="sources"){SRC={meta:a,on:v.filter(x=>a.some(m=>m[0]===x)),share:Object.assign({},SET.source_shares)};return `<div class="field"><label>${label}</label><ul class="list" id="src-list"></ul>${h}</div>`}
   if(type==="quiet"){const on=v&&v.length===2;return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="q_on" ${on?"checked":""}> ${label}</label><div class="row"><div class="grow"><span class="small muted">From</span><input type="time" data-k="${k}" id="q_a" value="${on?v[0]:"22:00"}"></div><div class="grow"><span class="small muted">Until</span><input type="time" data-k="${k}" id="q_b" value="${on?v[1]:"06:00"}"></div></div></div>`}
   if(type==="button"){const cur=(SET.buttons||{})[k.slice(4)]||"none";const opts=[["next","Next photo"],["favorite","Favourite"],["skip","Skip (hide photo)"],["stats","Stats page"],["prev","Previous bird"],["layout","One bird / collage"],["none","Nothing"]];
     return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?"selected":""}>${t}</option>`).join("")}</select></div>`}
   if(type==="lines")return `<div class="field"><label>${label}</label><textarea data-k="${k}" id="f_${k}">${esc((v||[]).join("\n"))}</textarea></div>`;
   if(type==="password")return `<div class="field"><label>${label}</label><input type="password" data-k="${k}" id="f_${k}" value="${esc(v)}" autocomplete="new-password">${h}</div>`;
   return ""}
+/* updates from GitHub */
+const UP={going:false};
+function upShow(r){
+  const t=$("up-text"),l=r.last,busy=r.going||r.step;if(!t)return;
+  $("up-go").style.display=r.newer&&!busy?"":"none";$("up-check").style.display=busy?"none":"";
+  $("up-undo").style.display=r.undo&&!busy?"":"none";$("up-undo").textContent="Go back to "+(r.undo||"");
+  if(r.newer)$("up-go").textContent=r.version===r.mine?"Update now":"Update to "+r.version;
+  if(busy){t.innerHTML=`<span class="spin"></span>${esc(r.step&&r.step!=="starting"?r.step[0].toUpperCase()+r.step.slice(1):"Starting the update")}… Please leave the frame plugged in.`;return}
+  const s=[`This frame runs version ${r.mine||"?"}.`];
+  if(r.error)s.push(r.error);
+  else if(l&&l.result==="failed"&&l.new===r.mine)s.push(`Version ${l.old} didn't work here, so the frame went back to ${l.new} by itself.`);
+  if(r.ok===false)s.push(r.reason);
+  else if(r.newer)s.push(r.version===r.mine?`A small fix is available: ${r.what}`:`Version ${r.version} is available: ${r.what.replace(/^Version [\d.]+: */,"")}`);
+  else if(r.ahead)s.push("That's newer than the one on GitHub.");
+  else if(r.version)s.push("That's the latest one.");
+  t.textContent=s.join(" ")}
+async function upCheck(now){if(now)$("up-text").textContent="Looking for updates…";const r=await api("/api/update_check",{now});if(r.step)upFollow();else upShow(r)}
+async function upRun(what){const r=await api("/api/update_"+what,{});if(!r.ok){upShow(r);return}upFollow()}
+async function upFollow(){                         // until the new version answers, or it says what went wrong
+  if(UP.going)return;UP.going=true;upShow({going:true});let gone=false,last="";const t0=Date.now();
+  while(Date.now()-t0<30*60000){await new Promise(r=>setTimeout(r,2000));const r=await api("/api/update");
+    if(r.offline){gone=true;upShow({going:true,step:"restarting; this takes about a minute"});continue}
+    if(r.step){last=r.step;upShow(r);continue}
+    if(gone||last.startsWith("restarting")&&!r.error){location.hash="#settings";location.reload();return}
+    UP.going=false;upShow(r);if(!r.error)upCheck();return}
+  UP.going=false}
+
+/* picture sources: ticked ones in order of preference, each with how often it's picked */
+let SRC=null;
+const srcShare=k=>{const n=SRC.share[k];return n===undefined?50:+n};
+function drawSources(){
+  const order=[...SRC.on,...SRC.meta.map(m=>m[0]).filter(k=>!SRC.on.includes(k))],meta=Object.fromEntries(SRC.meta.map(m=>[m[0],m]));
+  $("src-list").innerHTML=order.map((k,i)=>{const m=meta[k],c=SRC.on.includes(k);return `<li class="sec-row src-row"><input type="checkbox" data-s="${k}" ${c?"checked":""} ${c&&SRC.on.length===1?"disabled title='At least one source is needed'":""} aria-label="${esc(m[1])}"><div class="names"><b>${esc(m[1])}</b><span class="small muted">${esc(m[2])}</span></div>${c?`<button class="arr" data-s="${k}" data-d="-1" ${i===0?"disabled":""} aria-label="Move ${esc(m[1])} up">↑</button><button class="arr" data-s="${k}" data-d="1" ${i===SRC.on.length-1?"disabled":""} aria-label="Move ${esc(m[1])} down">↓</button><div class="how"><input type="range" min="0" max="100" step="5" value="${srcShare(k)}" data-s="${k}" aria-label="How often: ${esc(m[1])}"><output data-o="${k}"></output></div>`:""}</li>`}).join("");
+  const all=q=>document.querySelectorAll("#src-list "+q),changed=()=>{srcLabels();dirty("settings")};
+  all("input[type=checkbox]").forEach(cb=>cb.onchange=()=>{const k=cb.dataset.s;SRC.on=cb.checked?[...SRC.on,k]:SRC.on.filter(x=>x!==k);drawSources();changed()});
+  all(".arr").forEach(b=>b.onclick=()=>{const a=SRC.on,i=a.indexOf(b.dataset.s),j=i+ +b.dataset.d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];drawSources();changed()});
+  all("input[type=range]").forEach(r=>r.oninput=()=>{SRC.share[r.dataset.s]=+r.value;changed()});
+  srcLabels()}
+function srcLabels(){const sum=SRC.on.reduce((n,k)=>n+srcShare(k),0);
+  SRC.on.forEach((k,i)=>document.querySelector(`#src-list [data-o="${k}"]`).textContent=srcShare(k)?pct(srcShare(k)/sum):sum?"only as a fallback":i?"fallback":"first choice")}
 function collect(tab){const s={};G.filter(g=>g.tab===tab).forEach(g=>g.k.forEach(([k,type])=>{
   if(type==="range")s[k]=+$("f_"+k).value;
   else if(type==="minutes")s[k]=+$("f_"+k).value*60;
   else if(type==="select")s[k]=$("f_"+k).value;
   else if(type==="bool")s[k]=$("f_"+k).checked;
   else if(type==="checks")s[k]=[...document.querySelectorAll(`input[data-k="${k}"]:checked`)].map(e=>e.value);
+  else if(type==="sources"){s[k]=[...SRC.on];s.source_shares=Object.fromEntries(SRC.meta.map(m=>[m[0],srcShare(m[0])]))}
   else if(type==="quiet")s[k]=$("q_on").checked?[$("q_a").value,$("q_b").value]:[];
   else if(type==="lines")s[k]=$("f_"+k).value.split("\n").map(x=>x.trim()).filter(Boolean);
   else if(type==="password")s[k]=$("f_"+k).value
@@ -820,17 +870,19 @@ async function preview(){
   const why=skipReason(r,cfg);
   $("adj-info").textContent=why?`With these settings this photo would be skipped: ${why}.`:`${n.common||n.sci} · sharpness ${r.sharp.toFixed(1)}, edge ${pct(r.edge)}, straight bottom ${r.straight}`}
 document.querySelectorAll(".set-preview").forEach(el=>el.onclick=e=>{if(matchMedia("(max-width:800px)").matches)e.currentTarget.classList.toggle("big")});
+const srcKey=s=>s.photo_sources.map(k=>k+":"+((s.source_shares||{})[k]??50)).join();
 async function save(tab,redraw){
   const id=FORM[tab].id+"-msg",s=collect(tab);
   if(tab==="settings"){const is=k=>JSON.stringify(s[k])!==JSON.stringify(SET[k]);      // these show on the frame right away
     s.collage_hours=+s.collage_hours;
-    const collage=s.arrangement==="collage";
-    redraw=["arrangement","orientation"].some(is)||(collage&&["photo_sources","collage_hours","collage_max"].some(is))||(is("photo_sources")&&"new")}
+    const collage=s.arrangement==="collage",src=srcKey(s)!==srcKey(SET);
+    redraw=["arrangement","orientation"].some(is)||(collage&&(src||["collage_hours","collage_max"].some(is)))||(src&&"new")}
   const r=await api("/api/save",{settings:s,redraw});
   if(!r.ok){flash(id,r.reason);return}
   Object.assign(SET,s);
   let t=r.changed.length?"Saved.":"Nothing changed.";if(redraw&&r.changed.length)t+=r.reason?" "+r.reason:" The frame will update in about 30 seconds.";
-  if(r.restart)t+=" Some changes need a restart of the frame.";flash(id,t,true);if(redraw)pollUntil=Date.now()+120000}
+  if(r.remake)t+=r.remake==="pictures"?" Today's other birds get new pictures in the background.":" Today's birds get the new colours in the background, ready for the collage.";
+  if(r.restart)t+=" Some changes need a restart of the frame.";flash(id,t,true);if(redraw||r.remake)pollUntil=Date.now()+120000}
 $("adj-save").onclick=()=>save("adjust",false);$("adj-save-draw").onclick=()=>save("adjust",true);$("set-save").onclick=()=>save("settings",false);
 $("adj-reset").onclick=()=>{buildForm("adjust");flash("adj-msg","Changes undone.",true);preview()};
 $("set-reset").onclick=()=>{buildForm("settings");flash("set-msg","Changes undone.",true)};

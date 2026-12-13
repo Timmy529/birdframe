@@ -1,5 +1,10 @@
-BIRD FRAME v5.4.1
+BIRD FRAME v5.5
 ===============
+New in v5.5: picture sources are a list in your order, with a slider for how often each one is
+picked (Settings > What the frame shows). If the one picked doesn't have the bird, the frame
+goes down the list. The birds heard lately are kept ready in the background, so the collage
+comes up sooner; after a change of sources or colours they are made again by themselves.
+And an Update button: Settings > Updates fetches the latest version from GitHub.
 New in v5.4.1: blue and green now come out right on the panel (blue was missing, green came out blue).
 New in v5.4: each bird has one current picture, the same on its own, in the collage and on the
 Collage page.
@@ -48,6 +53,8 @@ THE WEB PAGE
               with a live preview next to the original photo.
   - Settings: one bird or a collage, photos or old drawings, buttons, how often favourites
               appear, when the picture changes, quiet hours, ignored sounds, password.
+              Updates: shows when there's a newer version on GitHub and installs it with one tap.
+              It's tested first; if it doesn't keep running, the frame goes back by itself.
   - Logs:     what the frame is doing right now, step by step, with memory use. After a crash
               it shows the last lines before it and the reason, if Linux recorded one.
               "Download the full log" saves it (also in cache/birdframe.log on the Pi).
@@ -82,6 +89,9 @@ ON THE PI
     6, 16 and 24 (pins 29, 31, 36, 18) to GND.
   - Install birdframe.service as described in the build doc. Restart after changing
     which way up it hangs:  sudo systemctl restart birdframe
+  - Publishing a patch (for whoever looks after the code): raise VERSION in birdframe.py and
+    push to the main branch on GitHub. Every frame then offers it under Settings > Updates.
+    The text shown is the first line of the last commit. birdframe.service isn't updated.
   - Port 8765 not free? Change "webui_port" in config.json.
 
 Pictures come from Wikipedia and iNaturalist (freely licensed photos), or from Audubon's Birds of

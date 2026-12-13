@@ -8,6 +8,9 @@ cache/
 *.db
 *.db-*
 
+# The updater's own files
+.update/
+
 # Python
 __pycache__/
 *.pyc

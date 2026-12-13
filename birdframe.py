@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-birdframe.py v5.4.1 - BirdNET-Pi e-ink picture frame.
+birdframe.py v5.5 - BirdNET-Pi e-ink picture frame.
 
 Every time BirdNET-Pi hears a bird, the frame pulls a fresh, openly licensed
 Wikipedia or iNaturalist photo of that species, cuts the bird out onto white "paper",
@@ -22,6 +22,8 @@ import datetime as dt
 import faulthandler
 import hashlib
 import html
+import io
+import itertools
 import json
 import math
 import logging
@@ -44,7 +46,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 log = logging.getLogger("birdframe")
-VERSION = "5.4.1"
+VERSION = "5.5"
 
 DEFAULTS = {
     "display": "auto",               # auto | inky | waveshare | none
@@ -59,7 +61,11 @@ DEFAULTS = {
     "show_common": True,
     "show_credit": True,             # photographer credit (required by CC BY licences)
     # photos
-    "photo_sources": ["wikipedia", "inaturalist"],   # also: audubon | prints (other 1800s bird artists)
+    # where pictures may come from, the first choice first (prints = other 1800s bird artists). When one has
+    # nothing of a bird, the next one in this list is tried. A source that isn't listed is never used.
+    "photo_sources": ["wikipedia", "inaturalist", "prints", "audubon"],
+    # how often each is picked, relative to the others; 0 = only when the others have nothing
+    "source_shares": {"audubon": 0, "prints": 0, "wikipedia": 50, "inaturalist": 50},
     "arrangement": "single",         # single (the last bird heard) | collage (all birds heard lately)
     "collage_hours": 24,
     "collage_max": 8,
@@ -156,8 +162,30 @@ CONFIG_FILE = HERE / "config.json"
 def load_config():
     cfg = dict(DEFAULTS)
     if CONFIG_FILE.exists():
-        cfg.update(json.loads(CONFIG_FILE.read_text(encoding="utf-8")))
+        saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+        cfg.update(saved)
+        if saved.get("photo_sources") and "source_shares" not in saved:
+            # from before 5.5: the chosen sources were mixed evenly, with these as a hidden fallback
+            spare = [s for s in ("prints", "wikipedia", "inaturalist") if s not in saved["photo_sources"]]
+            cfg["source_shares"] = dict.fromkeys(saved["photo_sources"], 50) | dict.fromkeys(spare, 0)
+            cfg["photo_sources"] = saved["photo_sources"] + spare
     return cfg
+
+
+SOURCES = {"audubon": "Audubon's drawings", "prints": "other old prints", "wikipedia": "Wikipedia", "inaturalist": "iNaturalist"}
+
+
+def picture_sources(cfg):
+    """The sources in use, first choice first, each with its share: {"audubon": 70.0, "wikipedia": 0.0}."""
+    names = [s for s in dict.fromkeys(cfg.get("photo_sources") or []) if s in SOURCES] or ["wikipedia", "inaturalist"]
+    shares = cfg.get("source_shares") or {}
+    out = {}
+    for s in names:
+        try:
+            out[s] = max(0.0, float(shares.get(s, 50)))
+        except (TypeError, ValueError):
+            out[s] = 50.0
+    return out
 
 
 def save_config(changes):
@@ -365,7 +393,7 @@ class PhotoSource:
         self.rq = requests
         self.cfg = cfg
         self.dir = pathlib.Path(cfg["cache_dir"])
-        for sub in ("pools", "pools/wikipedia", "pools/inaturalist", "pools/prints", "photos", "custom", "masks", "cutouts"):
+        for sub in ("pools", "pools/wikipedia", "pools/inaturalist", "pools/prints", "photos", "custom", "masks", "cutouts", "ready"):
             (self.dir / sub).mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / "photo_state.json"
         self._prints = None
@@ -538,25 +566,19 @@ class PhotoSource:
         return found, problem
 
     def pool(self, sci, common=""):
-        """Hand-added photos first, then the pictures from the chosen sources."""
+        """Every picture the frame may use for a bird: hand-added photos first, then the chosen sources in order."""
         with self.lock:
             custom = [dict(p, custom=True, faves=0) for p in self.state["custom"].get(sci, [])]
-        found, problem = self._from(self.cfg.get("photo_sources") or ("wikipedia", "inaturalist"), sci, common)
-        if not found and not custom:
-            found = self.fallback(sci, common)
-            if problem and not found:
-                raise problem
+        found, problem = self._from(picture_sources(self.cfg), sci, common)
+        if problem and not found and not custom:
+            raise problem
         return custom + found
 
-    def fallback(self, sci, common=""):
-        """The chosen sources have nothing (left) for this bird: the first other source that does."""
-        for name in ("prints", "wikipedia", "inaturalist"):
-            if name not in self.cfg.get("photo_sources", []):
-                found, _ = self._from([name], sci, common)
-                if any(self.usable(p["id"]) for p in found):
-                    log.info("  nothing to show of %s in the chosen sources; using %s", common or sci, name)
-                    return found
-        return []
+    @staticmethod
+    def source_of(p):
+        pid = p["id"]
+        return ("custom" if p.get("custom") else "wikipedia" if pid[0] == "w" else "inaturalist" if pid[:2] != "a-"
+                else "audubon" if "Audubon" in p["credit"] else "prints")
 
     def usable(self, pid):
         pid = str(pid)
@@ -565,27 +587,66 @@ class PhotoSource:
                 return False
             return pid not in self.state["rejected"] or pid in self.state["allowed"]
 
-    def candidates(self, sci, common=""):
-        """Usable photos in the order to try: maybe a favourite first, then fresh ones."""
+    def candidates(self, sci, common="", other_than=None):
+        """Usable pictures in the order to try, one at a time, so a source is only asked when it's its turn.
+
+        Maybe a favourite first. Then one source is picked by its share; when it has nothing usable of this bird,
+        the others follow in the order of the list. other_than: an id to leave out (what's showing now); a
+        source with share 0 doesn't step in just because the only drawing of a bird is already showing."""
         with self.lock:
-            recent = set(self.state["shown"].get(sci, []))
-            favs = set(self.state["favorites"].get(sci, []))
-        pool = [p for p in self.pool(sci, common) if self.usable(p["id"])]
-        if not pool:
-            pool = [p for p in self.fallback(sci, common) if self.usable(p["id"])]
-        fresh = [p for p in pool if p["id"] not in recent] or pool
-        random.shuffle(fresh)
-        fresh.sort(key=lambda p: -min(p["faves"], 5) + random.random() * 4)
-        fav = [p for p in pool if p["id"] in favs]
-        # never repeat what is on the frame right now, unless there is nothing else
-        last = (self.state["shown"].get(sci) or [None])[-1]
-        fresh.sort(key=lambda p: p["id"] == last)
-        fav = [p for p in fav if p["id"] != last] or fav
-        if fav and random.random() < self.cfg.get("favorite_share", 0.5):
-            random.shuffle(fav)
-            first = fav[0]
-            return [first] + [p for p in fresh if p["id"] != first["id"]]
-        return fresh
+            shown = list(self.state["shown"].get(sci, []))
+            favs, gone = set(self.state["favorites"].get(sci, [])), {other_than}
+        recent, last, who = set(shown), shown[-1] if shown else None, common or sci
+        shares, problem, only_one, count = picture_sources(self.cfg), None, False, 0
+
+        def line_up(photos):
+            """New ones before ones already shown, better ones more often first, the latest one shown last."""
+            ok = [p for p in photos if p["id"] not in gone and self.usable(p["id"])]
+            ok = [p for p in ok if p["id"] not in recent] or ok
+            return sorted(ok, key=lambda p: (p["id"] == last, -min(p["faves"], 5) + random.random() * 4))
+
+        def ask(name):
+            nonlocal problem
+            found, bad = self._from([name], sci, common)
+            problem = problem or bad
+            return line_up(found), any(p["id"] == other_than and self.usable(p["id"]) for p in found)
+
+        mine = [p for p in self.cached_pool(sci) if p.get("custom")]
+        if favs and random.random() < self.cfg.get("favorite_share", 0.5):
+            fav = [p for p in self.cached_pool(sci) if p["id"] in favs and self.source_of(p) in ("custom", *shares)]
+            for p in line_up(fav)[:1]:
+                gone.add(p["id"])
+                count += 1
+                yield p
+
+        groups, left = [], {s: n for s, n in shares.items() if n > 0}
+        total = sum(left.values())
+        while left:                              # pick a source by its share
+            name = random.choices(list(left), list(left.values()))[0]
+            pics, showing = ask(name)
+            log.info("  picked %s (%.0f%% of the time)%s", SOURCES[name], shares[name] / total * 100,
+                     "" if pics else ": it only has the one showing now" if showing else f": nothing usable of {who}")
+            if pics or not showing:
+                groups = [(name, pics)]
+                break
+            del left[name]
+            only_one = True
+        first = [name for name, _ in groups]
+        spare = []
+        for name, pics in groups + [("custom", None)] + [(s, None) for s in shares if s not in first]:
+            if pics is None:
+                if only_one and name != "custom" and not shares[name]:
+                    continue                     # it's a fallback for birds the others don't have, not for variety
+                pics = line_up(mine) if name == "custom" else ask(name)[0]
+                if pics:
+                    log.info("  next: %s", "your own photos" if name == "custom" else SOURCES[name])
+            for p in pics[:4]:                   # a few from each before moving on, then the rest
+                count += 1
+                yield p
+            spare += pics[4:]
+        yield from spare
+        if problem and not count and not only_one:
+            raise problem
 
     def image(self, photo):
         if photo.get("custom"):
@@ -1079,9 +1140,60 @@ def cut_out(found, side=640):
     return img
 
 
+# the settings that change a bird's colours; "ready" pictures are made again when one of them changes
+LOOK = ("sat_colourful", "sat_drab", "contrast", "gamma", "rim_strength", "rim_scale")
+READY_SIDE = 640                                 # a bird in a collage is rarely larger than this
+
+
+def look_key(cfg):
+    return hashlib.sha1(json.dumps(["1", *(float(cfg.get(k, DEFAULTS[k])) for k in LOOK)]).encode()).hexdigest()[:8]
+
+
+def make_ready(found, cfg, path):
+    """Save a bird with the look settings applied, so a collage only has to scale it and draw the dots."""
+    size, box = crop_size(found, 1.0)
+    s = min(1.0, READY_SIDE / max(size))
+    size, box = crop_size(found, s)
+    img = Image.fromarray(coloured(found, cfg, s, sharpen=False)[0].clip(0, 255).astype(np.uint8))
+    p, (w, h) = found["mask"], found["photo"].size
+    sx, sy = p.shape[1] / w, p.shape[0] / h      # the soft mask goes along; its outline is made at the final size
+    m = np.asarray(Image.fromarray(p.astype(np.float32)).resize(
+        size, Image.BILINEAR, box=(box[0] * sx, box[1] * sy, box[2] * sx, box[3] * sy)))
+    img.putalpha(Image.fromarray((m.clip(0, 1) * 255).astype(np.uint8)))
+    b = io.BytesIO()
+    img.save(b, "WEBP", quality=93, method=2, exact=True)        # exact: keep the colours around the bird too
+    write_file(path, b.getvalue())
+
+
+def load_ready(path, drawn=False):
+    """A picture saved by make_ready(), in the same form as analyse() gives."""
+    with Image.open(path) as f:
+        img = f.convert("RGBA")
+    p = np.asarray(img.getchannel("A"), np.float32) / 255
+    return {"photo": img.convert("RGB"), "mask": p, "box": (0, 0, *img.size), "bird": float((p > 0.5).mean()),
+            "print": drawn, "ready": True}
+
+
 def bird_picture(found, cfg, s):
     """An analysed bird at `s` times its size in the photo, with the look settings applied:
     (RGB picture on white paper, mask). Cut down to its final size before any colour work."""
+    if found.get("ready"):                       # the colours are done already
+        size, box = crop_size(found, s)
+        a, mi = np.asarray(sharpened(found["photo"].resize(size, Image.LANCZOS, box=box), s), np.float32), outline(found, size, box)
+    else:
+        a, mi = coloured(found, cfg, s)
+    m = np.asarray(mi, np.float32)[..., None] / 255
+    a = a * m + 255 * (1 - m)
+    a[a.min(2) > 238] = 255                      # paper stays paper: anything nearly white becomes white
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8)), mi
+
+
+def sharpened(img, s):
+    return img.filter(ImageFilter.UnsharpMask(radius=min(2.0, max(0.6, 1.2 * s)), percent=70, threshold=2))
+
+
+def coloured(found, cfg, s, sharpen=True):
+    """The part of the photo with the bird in its final colours, not cut out yet: (array, mask)."""
     photo, (x0, y0, x1, y1), drawn = found["photo"], found["box"], found.get("print")
     size, box = crop_size(found, s)
     img = photo.resize(size, Image.LANCZOS, box=box)
@@ -1095,17 +1207,15 @@ def bird_picture(found, cfg, s):
     img = ImageEnhance.Color(img).enhance(sat)
     img = Image.blend(Image.new("RGB", size, (found["middle"],) * 3), img, contrast)   # contrast around the whole photo
     lut = [int(255 * (i / 255) ** cfg["gamma"]) for i in range(256)] * 3
-    img = img.point(lut).filter(ImageFilter.UnsharpMask(radius=min(2.0, max(0.6, 1.2 * s)), percent=70, threshold=2))
-    a = np.asarray(img, np.float32)
+    img = img.point(lut)
+    a = np.asarray(sharpened(img, s) if sharpen else img, np.float32)
     if not drawn:
         # soft form shading just inside the silhouette, like a painted field-guide plate,
         # so white bellies and pale edges still read against the white paper
         r = max(3, int(0.012 * max(x1 - x0, y1 - y0) * cfg.get("rim_scale", 1.0))) * s
         inner = np.asarray(mi.filter(ImageFilter.GaussianBlur(r)), np.float32)[..., None] / 255
         a = a * (1 - cfg.get("rim_strength", 0.22) * np.clip((1 - inner) * 2.2, 0, 1) * m)
-    a = a * m + 255 * (1 - m)
-    a[a.min(2) > 238] = 255                      # paper stays paper: anything nearly white becomes white
-    return Image.fromarray(a.clip(0, 255).astype(np.uint8)), mi
+    return a, mi
 
 
 # ------------------------------------------------------------------ dither
@@ -1290,6 +1400,10 @@ class Frame:
         self.prefetched = {}         # sci -> (photo, art_idx, info)
         self.draw_lock = threading.RLock()
         self.work = threading.Lock()             # one picture is made at a time (the Pi is also running BirdNET)
+        self.pick_lock = threading.RLock()       # one bird at a time gets its picture for the collage
+        self.birds_changed = threading.Event()   # wakes keep_ready()
+        self.getting_ready = None                # (done, of how many) while it's at work
+        self.no_picture = {}                     # species -> when no usable picture was found
         self.restart_needed = False
         self.note = ""               # last thing that happened, for the web page
         self._db_warned = False
@@ -1406,12 +1520,12 @@ class Frame:
             self.last_refresh = time.time()
             self._remember()
 
-    def make_art(self, sci, common, why=""):
+    def make_art(self, sci, common, why="", other_than=None):
         """Try candidate photos until one passes the checks. Returns (photo, art_idx, info)."""
         tries = 0
         allowed = set(self.src.state["allowed"])
         log.info("finding a photo of %s (%s)%s", common or sci, sci, why)
-        for photo in self.src.candidates(sci, common):
+        for photo in self.src.candidates(sci, common, other_than):
             if tries >= self.cfg["max_tries"]:
                 break
             tries += 1
@@ -1428,34 +1542,36 @@ class Frame:
         log.warning("no usable photo of %s after %d tries%s", common or sci, tries, why)
         return None, None, None
 
-    def prefetch(self, sci, common):
+    def prefetch(self, sci, common, other_than=None):
         def job():
             try:
-                self.prefetched = {sci: self.make_art(sci, common, " (getting the next one ready)")}
+                self.prefetched = {sci: self.make_art(sci, common, " (getting the next one ready)", other_than)}
             except Exception as e:
                 log.warning("prefetch failed: %s", e)
         threading.Thread(target=job, daemon=True, name="prefetch").start()
 
-    def draw(self, det, photo=None):
-        """Show `det`'s bird. With `photo`, show exactly that photo (picked by hand)."""
+    def draw(self, det, photo=None, heard=False):
+        """Show `det`'s bird. With `photo`, show exactly that photo (picked by hand).
+        heard: not asked for by hand, so the same picture may stay if its source has no other one of this bird."""
         date, t, sci, common, conf = det
         with self.draw_lock:
             art = info = None
             cur_id = self.current and self.current["photo"] and self.current["photo"]["id"]
             if photo is not None:
                 art, info = self.render(photo, checks=False, why=" (for the frame)")
-            else:
+            elif not (heard and self.stays(sci, common)):
                 photo, art, info = self.prefetched.pop(sci, (None, None, None))
                 if photo is not None and (photo["id"] == cur_id or not self.src.usable(photo["id"])):
                     photo = None
                 if photo is None:
                     try:
-                        photo, art, info = self.make_art(sci, common)
+                        same = self.current and self.current["det"][2] == sci
+                        photo, art, info = self.make_art(sci, common, other_than=cur_id if same else None)
                     except Exception as e:
                         log.warning("no photo for %s: %s", sci, e)
             cur = self.current
             if photo is None and cur and cur["photo"] and cur["det"][2] == sci and tuple(cur["det"]) != tuple(det):
-                photo = cur["photo"]             # heard again, but this is its only picture: show the new time
+                photo = cur["photo"]             # heard again, and this is its only picture: show the new time
                 art, info = self.render(photo, checks=False, why=" (again)")
             if photo is None and self.current and self.current["det"][2] == sci:
                 self.note = f"No other usable photo of {common or sci}; kept the current one."
@@ -1473,25 +1589,124 @@ class Frame:
             self.mode = "bird"
             self.note = f"Showing {common or sci}."
             self._remember()
-        self.prefetch(sci, common)               # next picture of this bird, ready for skip
+        self.birds_changed.set()
+        self.prefetch(sci, common, photo and photo["id"])        # next picture of this bird, ready for skip
 
-    def collage_picture(self, sci, common, new=False):
-        """A bird's current picture for the collage, or another one if it has none or new=True. (photo, analysis)"""
-        allowed, why = set(self.src.state["allowed"]), " (for the collage)"
-        current = None if new else self.src.picture(sci, common)
-        for photo in [current] if current else self.src.candidates(sci, common)[:4]:
+    def stays(self, sci, common):
+        """The bird on the frame was heard again: does the source picked for it only have the picture that's showing?"""
+        cur = self.current
+        if self.mode != "bird" or not cur or not cur["photo"] or cur["det"][2] != sci:
+            return False
+        try:
+            return next((p["id"] for p in self.src.candidates(sci, common)), None) == cur["photo"]["id"]
+        except Exception as e:
+            log.warning("couldn't look for pictures of %s: %s", common or sci, e)
+            return False
+
+    def ready_file(self, photo):
+        return self.src.dir / "ready" / f"{photo['id']}-{look_key(self.cfg)}.webp"
+
+    def cutout_file(self, photo):
+        return self.src.dir / "cutouts" / f"{photo['id']}.webp"
+
+    def is_ready(self, photo):
+        return self.ready_file(photo).exists() and self.cutout_file(photo).exists()
+
+    def collage_photo(self, sci, common, new=False, heard=False, why=" (for the collage)"):
+        """A bird's current photo with its ready-made pictures on disk: one in the frame's colours, and a cut-out
+        for the collage page. The bird gets another photo if it has none yet or new=True, and maybe if heard=True."""
+        with self.pick_lock:
+            current = self.src.picture(sci, common)
+            if current and not (new or heard) and self.is_ready(current):
+                return current
+            allowed = set(self.src.state["allowed"])
+
+            def tries():
+                if current and not (new or heard):
+                    yield current
+                yield from itertools.islice(self.src.candidates(sci, common, current["id"] if new and current else None), 6)
+                if current and (new or heard):   # there is no other one
+                    yield current
+            for photo in tries():
+                kept = bool(current) and photo["id"] == current["id"]
+                if kept and self.is_ready(photo):
+                    return photo
+                try:
+                    found = self.analyse(photo, why=why)
+                except Exception as e:
+                    log.warning("photo %s%s failed: %s", photo["id"], why, e)
+                    continue
+                problem = "no bird found" if found is None else problem_with(found, self.cfg)
+                if found is None or (problem and not kept and photo["id"] not in allowed and not photo.get("custom")):
+                    log.info("photo %s%s: not used, %s", photo["id"], why, problem)
+                    self.src.reject(photo["id"], problem)
+                    continue
+                with self.work:
+                    if not self.ready_file(photo).exists():
+                        t0, cfg = time.time(), dict(self.cfg)
+                        make_ready(found, cfg, self.src.dir / "ready" / f"{photo['id']}-{look_key(cfg)}.webp")
+                        log.info("photo %s%s: colours done and saved in %.1fs", photo["id"], why, time.time() - t0)
+                    if not self.cutout_file(photo).exists():
+                        b = io.BytesIO()
+                        cut_out(found).save(b, "WEBP", quality=84)
+                        write_file(self.cutout_file(photo), b.getvalue())
+                if not kept:
+                    self.src.mark_shown(sci, photo["id"], common)
+                self.no_picture.pop(sci, None)
+                return photo
+            self.no_picture[sci] = time.time()
+            return None
+
+    # The birds heard lately are kept ready on disk, so a collage (also the one on the web page) can be made
+    # at once. After a change of the sources or the colours they are made again here, in the background.
+    def get_ready(self):
+        """Make what's missing. Stops for nothing, but lets go of the Pi between birds."""
+        species = collage_species(dict(self.cfg, collage_max=24))
+        cur, keep, todo = self.current, set(), []
+        for sci, common, *_ in species:
+            photo = self.src.picture(sci, common)
+            if photo is None and self.mode == "bird" and cur and cur["photo"] and cur["det"][2] == sci \
+                    and self.src.usable(cur["photo"]["id"]):
+                continue                         # it's on the frame, which is about to choose another one
+            if photo is None or not self.is_ready(photo):
+                if time.time() - self.no_picture.get(sci, 0) > 3600:
+                    todo.append((sci, common))
+        if todo:
+            log.info("getting %d of the %d birds heard lately ready for the collage, in the background", len(todo), len(species))
+        t0 = time.time()
+        try:
+            for i, (sci, common) in enumerate(todo):
+                self.getting_ready = (i, len(todo))
+                try:
+                    self.collage_photo(sci, common, why=" (getting the day's birds ready)")
+                except Exception as e:
+                    self.no_picture[sci] = time.time()
+                    log.warning("no picture of %s: %s", common or sci, e)
+                time.sleep(0.5)                  # anyone waiting for a picture goes first
+        finally:
+            self.getting_ready = None
+        if todo:
+            log.info("the birds heard lately are ready (%.0fs); %s", time.time() - t0, memory_text())
+        with self.pick_lock:                     # tidy up: other photos, other colours, birds from days ago
+            for sci, common, *_ in species:
+                photo = self.src.picture(sci, common)
+                if photo:
+                    keep.add(self.ready_file(photo).name)
+            for f in (self.src.dir / "ready").glob("*.webp"):
+                if f.name not in keep:
+                    f.unlink(missing_ok=True)
+
+    def keep_ready(self):
+        while True:
+            self.birds_changed.wait()
+            time.sleep(3)                        # several changes in a row: do them in one go
+            self.birds_changed.clear()
             try:
-                found = self.analyse(photo, why=why)
-            except Exception as e:
-                log.warning("photo %s%s failed: %s", photo["id"], why, e)
-                continue
-            problem = "no bird found" if found is None else problem_with(found, self.cfg)
-            if found is None or (problem and not current and photo["id"] not in allowed and not photo.get("custom")):
-                log.info("photo %s%s: not used, %s", photo["id"], why, problem)
-                self.src.reject(photo["id"], problem)
-                continue
-            return photo, found
-        return None, None
+                self.get_ready()
+            except sqlite3.Error as e:
+                log.info("the day's birds have to wait: BirdNET-Pi's database isn't readable (%s)", e)
+            except Exception:
+                log.exception("getting the day's birds ready failed")
 
     def draw_collage(self, fresh=False, heard=None):
         """Show the birds heard lately together. fresh=True: with different pictures.
@@ -1507,7 +1722,10 @@ class Frame:
             birds = []
             for sci, common, n, date, t in species:
                 try:
-                    photo, found = self.collage_picture(sci, common, new=fresh or sci == heard)
+                    photo = self.collage_photo(sci, common, new=fresh, heard=sci == heard)
+                    if photo and not self.ready_file(photo).exists():        # the colours were changed just now
+                        photo = self.collage_photo(sci, common)
+                    found = photo and load_ready(self.ready_file(photo), photo.get("print"))
                 except Exception as e:
                     log.warning("no picture of %s: %s", common or sci, e)
                     continue
@@ -1526,9 +1744,6 @@ class Frame:
                 page = collage.render(birds, self.cfg, f"{latest}  \u00b7  {len(birds)} bird{'s' * (len(birds) > 1)} in {span}")
                 log.info("collage arranged and drawn in %.1fs (%.1fs in all); %s", time.time() - t1, time.time() - t0, memory_text())
             self.panel.show(page)
-            for x in birds:
-                if self.src.state["picture"].get(x["sci"]) != x["photo"]["id"]:
-                    self.src.mark_shown(x["sci"], x["photo"]["id"], x["common"])
             sci, common, n, date, t = species[0]
             self.collage = [{"sci": x["sci"], "common": x["common"], "count": x["count"], "credit": x["photo"]["credit"],
                              "id": x["photo"]["id"]} for x in birds]
@@ -1537,6 +1752,7 @@ class Frame:
             self.note = f"Showing a collage of {len(birds)} birds."
             self._remember()
             log.info("now showing the collage")
+        self.birds_changed.set()
 
     def wants_collage(self):
         return self.cfg.get("arrangement") == "collage"
@@ -1640,6 +1856,9 @@ class Frame:
         changes = {k: v for k, v in changes.items() if k in DEFAULTS and self.cfg.get(k) != v}
         if not changes:
             return []
+        sources = {"photo_sources", "source_shares"}
+        if sources & changes.keys():             # these two belong together: always save both
+            changes = {**{k: self.cfg[k] for k in sources}, **changes}
         save_config(changes)
         self.cfg.update(changes)
         if RESTART_KEYS & changes.keys():
@@ -1651,16 +1870,21 @@ class Frame:
         if "licenses" in changes or "pool_size" in changes:
             for f in (self.src.dir / "pools" / "inaturalist").glob("*.json"):
                 f.unlink()
-        if "photo_sources" in changes:           # every bird gets a picture from the new sources
-            self.src._edit(lambda st: st["picture"].clear())
+        if sources & changes.keys():             # every bird gets a picture from the new sources
+            log.info("pictures now come from: %s", ", ".join(
+                f"{SOURCES[s]} ({n:g})" if n else f"{SOURCES[s]} (fallback)" for s, n in picture_sources(self.cfg).items()))
+            with self.src.lock:
+                self.src._edit(lambda st: st["picture"].clear())
         self.prefetched.clear()
+        self.no_picture.clear()
+        self.birds_changed.set()
         return sorted(changes)
 
     def status(self):
         cur = self.current
         out = {"display": self.panel.kind, "wait": self.wait_seconds(), "note": self.note,
                "restart_needed": self.restart_needed, "quiet": in_quiet_hours(self.cfg),
-               "mode": self.mode, "pending": bool(self.deferred),
+               "mode": self.mode, "pending": bool(self.deferred), "getting_ready": self.getting_ready,
                "collage": self.collage if self.mode == "collage" else None,
                "last_refresh": self.last_refresh,
                "timer": self.cfg["change_on"] == "timer",
@@ -1681,6 +1905,8 @@ class Frame:
         log.info("watching %s every %s s", self.cfg["db_path"], self.cfg["poll_seconds"])
         beat, waiting = time.time(), None
         self._recall()
+        threading.Thread(target=self.keep_ready, daemon=True, name="ready").start()
+        self.birds_changed.set()
         while True:
             self.cut.release_if_idle()
             if time.time() - beat > 900:         # a sign of life every 15 minutes
@@ -1732,6 +1958,7 @@ class Frame:
             gap = self.cfg["change_seconds" if timer else "min_refresh_seconds"]
             if new and newest != waiting and (quiet or since < gap):
                 waiting = newest
+                self.birds_changed.set()         # its picture can be made meanwhile
                 log.info("heard %s at %s (%.0f%% sure); waiting %s", newest[3], newest[1], newest[4] * 100,
                          "for quiet hours to end" if quiet else f"{gap - since:.0f} s before changing the picture")
             if quiet or since < gap or not (new or timer):
@@ -1754,7 +1981,7 @@ class Frame:
                 if self.wants_collage():
                     self.draw_collage(fresh=timer, heard=newest[2])
                 else:
-                    self.draw(newest)
+                    self.draw(newest, heard=new)
             except Exception:
                 log.exception("drawing failed")
             finally:
@@ -1812,6 +2039,15 @@ def demo(cfg, species, count, outdir):
         print(f"\nSaved {len(tiles)} previews + contact_sheet.png in {outdir.resolve()}")
 
 
+def self_check():
+    """Load every part and draw a page without a bird, without touching the panel or the cache."""
+    import collage, stats, updater, webui        # noqa: E401, F401
+    cfg = load_config()
+    page = compose(None, "Cyanocitta cristata", "Blue Jay", "7:42 AM", "", cfg)
+    assert page.size == layout(cfg)[:2] and "</html>" in webui.PAGE
+    print(f"bird frame {VERSION} is ready to run")
+
+
 def main():
     ap = argparse.ArgumentParser(description="BirdNET-Pi e-ink frame")
     ap.add_argument("--demo", nargs="+", metavar="SCIENTIFIC_NAME", help="preview real iNaturalist photos")
@@ -1822,12 +2058,21 @@ def main():
     ap.add_argument("--common", default="Tufted Titmouse")
     ap.add_argument("--dither", choices=["atkinson", "fs"])
     ap.add_argument("--portrait", action="store_true", help="480x800 layout")
+    ap.add_argument("--check", action="store_true", help="only see whether everything is there (used by updates)")
     a = ap.parse_args()
+    if a.check:
+        return self_check()
+    if not (a.demo or a.image):
+        import updater
+        updater.guard()                          # puts the version before back if an update keeps failing
     cfg = load_config()
     if a.demo or a.image:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     else:
         setup_logging(cfg)
+        last = updater.state()
+        if last.get("result") == "failed" and time.time() - last["when"] < 600:
+            log.error("update: version %s kept stopping, so this is version %s again", last["old"], last["new"])
     if a.dither:
         cfg["dither"] = a.dither
     if a.portrait:

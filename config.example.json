@@ -8,8 +8,16 @@
   "show_credit": true,
   "photo_sources": [
     "wikipedia",
-    "inaturalist"
+    "inaturalist",
+    "prints",
+    "audubon"
   ],
+  "source_shares": {
+    "audubon": 0,
+    "prints": 0,
+    "wikipedia": 50,
+    "inaturalist": 50
+  },
   "arrangement": "single",
   "collage_hours": 24,
   "collage_max": 8,
