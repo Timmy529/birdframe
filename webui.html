@@ -165,7 +165,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <section class="view" id="v-collage">
  <div class="card">
   <div class="co-bar">
-   <select id="co-hours" aria-label="Birds heard in"><option value="1">The last hour</option><option value="6">The last 6 hours</option><option value="24" selected>The last 24 hours</option><option value="72">The last 3 days</option><option value="168">The last 7 days</option><option value="720">The last 30 days</option></select>
+   <select id="co-hours" aria-label="Birds heard in"><option value="0" selected>Same as the frame</option><option value="1">The last hour</option><option value="6">The last 6 hours</option><option value="24">The last 24 hours</option><option value="72">The last 3 days</option><option value="168">The last 7 days</option><option value="720">The last 30 days</option></select>
    <button class="b" id="co-new">New pictures</button>
    <button class="b" id="co-full">Full screen</button>
    <button class="b" id="co-frame">Put on the frame</button>
@@ -408,8 +408,8 @@ async function loadCollage(again){
     if(old&&old!==at)b.fresh=true;else if(!old&&CO.birds.length)b.fresh=!CO.birds.some(x=>x.sci===b.sci)&&b===r.birds[0]}
   CO.birds=r.birds;$("co-title").textContent=r.title;
   const n=r.birds.length,first=r.birds[0];
-  $("co-latest").textContent=n?`Latest: ${first.common||first.sci}, ${when(first.date,first.time)} · ${n} bird${n>1?"s":""}`:"";
-  if(!n){$("co").innerHTML=`<div class="empty">No birds heard in this time.</div>`;CO.el={};CO.laid="";$("co-msg").textContent="";$("co-credit").textContent="";return}
+  $("co-latest").textContent=n?`Latest: ${first.common||first.sci}, ${when(first.date,first.time)} · ${n} bird${n>1?"s":""} ${r.span}`:"";
+  if(!n){$("co").innerHTML=`<div class="empty">No birds heard ${esc(r.span)}.</div>`;CO.el={};CO.laid="";$("co-msg").textContent="";$("co-credit").textContent="";return}
   let last=0,kept=0;
   for(const[i,b]of r.birds.entries()){
     if(!b.pic||again){
@@ -742,7 +742,9 @@ const G=[
  {tab:"settings",t:"What the frame shows",k:[
   ["arrangement","select","Layout",[["single","One bird: the last one heard"],["collage","Collage: all the birds heard lately"]]],
   ["photo_sources","sources","Pictures from",[["audubon","Audubon's drawings","1827–38, about 190 species"],["prints","Other old bird prints","Gould, Fuertes and others"],["wikipedia","Wikipedia photos","A few good portraits per bird"],["inaturalist","iNaturalist photos","Many more, varied"]],null,null,null,"The sliders set how often each one is picked. If the one picked doesn't have the bird, the frame goes down the list from the top. Sources without a tick are never used: if no ticked one has the bird, the frame shows just its name and the collage leaves it out."],
-  ["collage_hours","select","Collage: birds heard in the last",[["6","6 hours"],["12","12 hours"],["24","24 hours"],["72","3 days"],["168","7 days"]]],
+  ["collage_span","select","Collage: which birds",[["rolling","Rolling: always the last 24 hours, or however long you pick"],["daily","Scheduled reset: start over every day"]]],
+  ["collage_reset","time","Start over every day at",null,null,null,null,"After that time the collage fills up again from the first bird heard. Until then, the day before stays on the frame."],
+  ["collage_hours","select","Birds heard in the last",[["6","6 hours"],["12","12 hours"],["24","24 hours"],["72","3 days"],["168","7 days"]]],
   ["collage_max","range","Collage: at most this many birds",2,14,1,null,"The newest ones are kept. More birds means smaller birds."]]},
  {tab:"settings",t:"How the frame hangs",k:[
   ["orientation","select","Orientation",[["portrait","Portrait (tall)"],["landscape","Landscape (wide)"]]],
@@ -784,7 +786,7 @@ function buildForm(tab){
   groups.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
     if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty(tab)}}
     else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=()=>dirty(tab))}));
-  if(tab==="settings"){drawSources();$("up-check").onclick=()=>upCheck(true);$("up-go").onclick=()=>upRun("install");
+  if(tab==="settings"){spanFields();$("f_collage_span").addEventListener("input",spanFields);drawSources();$("up-check").onclick=()=>upCheck(true);$("up-go").onclick=()=>upRun("install");
     $("up-undo").onclick=()=>{if(confirm("Go back to the version before the last update?"))upRun("undo")};UP.going?upShow({going:true}):upCheck()}
   const c=$("clr");if(c&&tab==="adjust")c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("adj-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
 }
@@ -793,6 +795,7 @@ function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hi
   if(type==="range")return `<div class="field"><label for="f_${k}">${label}<span id="v_${k}">${show(k,type,v,fmt)}</span></label><input type="range" id="f_${k}" min="${a}" max="${b}" step="${c}" value="${v}">${h}</div>`;
   if(type==="minutes"){const m=Math.round(v/60);return `<div class="field"><label for="f_${k}">${label}<span id="v_${k}">${m} min</span></label><input type="range" id="f_${k}" min="${a}" max="${b}" step="${c}" value="${m}">${h}</div>`}
   if(type==="select")return `<div class="field"><label>${label}</label><select data-k="${k}" id="f_${k}">${a.map(([val,t])=>`<option value="${val}" ${String(v)===val?"selected":""}>${t}</option>`).join("")}</select>${h}</div>`;
+  if(type==="time")return `<div class="field"><label for="f_${k}">${label}</label><input type="time" data-k="${k}" id="f_${k}" value="${esc(v)}">${h}</div>`;
   if(type==="bool")return `<div class="field"><label class="check" style="justify-content:flex-start"><input type="checkbox" data-k="${k}" id="f_${k}" ${v?"checked":""}> ${label}</label>${h}</div>`;
   if(type==="checks")return `<div class="field"><label>${label}</label>${a.map(([val,t])=>`<label class="check"><input type="checkbox" data-k="${k}" value="${val}" ${v.includes(val)?"checked":""}> ${t}</label>`).join("")}${h}</div>`;
   if(type==="sources"){SRC={meta:a,on:v.filter(x=>a.some(m=>m[0]===x)),share:Object.assign({},SET.source_shares)};return `<div class="field"><label>${label}</label><ul class="list" id="src-list"></ul>${h}</div>`}
@@ -802,6 +805,9 @@ function field(f){const[k,type,label,a,b,c,fmt,hint]=f;const v=SET[k];const h=hi
   if(type==="lines")return `<div class="field"><label>${label}</label><textarea data-k="${k}" id="f_${k}">${esc((v||[]).join("\n"))}</textarea></div>`;
   if(type==="password")return `<div class="field"><label>${label}</label><input type="password" data-k="${k}" id="f_${k}" value="${esc(v)}" autocomplete="new-password">${h}</div>`;
   return ""}
+/* rolling needs a number of hours, the daily reset a time: show only that one */
+function spanFields(){const daily=$("f_collage_span").value==="daily";
+  $("f_collage_hours").closest(".field").style.display=daily?"none":"";$("f_collage_reset").closest(".field").style.display=daily?"":"none"}
 /* updates from GitHub */
 const UP={going:false};
 function upShow(r){
@@ -846,6 +852,7 @@ function collect(tab){const s={};G.filter(g=>g.tab===tab).forEach(g=>g.k.forEach
   if(type==="range")s[k]=+$("f_"+k).value;
   else if(type==="minutes")s[k]=+$("f_"+k).value*60;
   else if(type==="select")s[k]=$("f_"+k).value;
+  else if(type==="time")s[k]=$("f_"+k).value||SET[k];
   else if(type==="bool")s[k]=$("f_"+k).checked;
   else if(type==="checks")s[k]=[...document.querySelectorAll(`input[data-k="${k}"]:checked`)].map(e=>e.value);
   else if(type==="sources"){s[k]=[...SRC.on];s.source_shares=Object.fromEntries(SRC.meta.map(m=>[m[0],srcShare(m[0])]))}
@@ -876,7 +883,7 @@ async function save(tab,redraw){
   if(tab==="settings"){const is=k=>JSON.stringify(s[k])!==JSON.stringify(SET[k]);      // these show on the frame right away
     s.collage_hours=+s.collage_hours;
     const collage=s.arrangement==="collage",src=srcKey(s)!==srcKey(SET);
-    redraw=["arrangement","orientation"].some(is)||(collage&&(src||["collage_hours","collage_max"].some(is)))||(src&&"new")}
+    redraw=["arrangement","orientation"].some(is)||(collage&&(src||["collage_span","collage_max",s.collage_span==="daily"?"collage_reset":"collage_hours"].some(is)))||(src&&"new")}
   const r=await api("/api/save",{settings:s,redraw});
   if(!r.ok){flash(id,r.reason);return}
   Object.assign(SET,s);

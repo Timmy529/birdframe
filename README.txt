@@ -51,7 +51,8 @@ THE WEB PAGE
               Live preview; anything that doesn't fit is listed.
   - Adjust:   how the picture looks, its text, and which photos are skipped by themselves,
               with a live preview next to the original photo.
-  - Settings: one bird or a collage, photos or old drawings, buttons, how often favourites
+  - Settings: one bird or a collage (of the last 24 hours or so, or starting over every day at
+              a time you choose), photos or old drawings, buttons, how often favourites
               appear, when the picture changes, quiet hours, ignored sounds, password.
               Updates: shows when there's a newer version on GitHub and installs it with one tap.
               It's tested first; if it doesn't keep running, the frame goes back by itself.

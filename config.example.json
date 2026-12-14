@@ -19,7 +19,9 @@
     "inaturalist": 50
   },
   "arrangement": "single",
+  "collage_span": "rolling",
   "collage_hours": 24,
+  "collage_reset": "00:00",
   "collage_max": 8,
   "licenses": [
     "cc0",

@@ -46,7 +46,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 log = logging.getLogger("birdframe")
-VERSION = "5.5"
+VERSION = "5.6"
 
 DEFAULTS = {
     "display": "auto",               # auto | inky | waveshare | none
@@ -67,7 +67,9 @@ DEFAULTS = {
     # how often each is picked, relative to the others; 0 = only when the others have nothing
     "source_shares": {"audubon": 0, "prints": 0, "wikipedia": 50, "inaturalist": 50},
     "arrangement": "single",         # single (the last bird heard) | collage (all birds heard lately)
+    "collage_span": "rolling",       # rolling (heard in the last collage_hours) | daily (heard since collage_reset)
     "collage_hours": 24,
+    "collage_reset": "00:00",        # daily: when the collage starts over
     "collage_max": 8,
     "min_cutout_sure": 0.82,         # skip a photo when the cut-out is less sure than this (0 = never)
     "licenses": ["cc0", "cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa"],      # iNaturalist only; Wikipedia's photos are all free to use
@@ -344,14 +346,42 @@ def species_summary(cfg, limit=80):
     return [(s, c, n, *(last or " ").split(" ", 1)) for s, c, n, last in rows if c not in ignore]
 
 
-def collage_species(cfg):
-    """Birds for the collage, newest first: (sci, common, detections, last date, last time)."""
-    since = dt.datetime.now() - dt.timedelta(hours=cfg["collage_hours"])
+def last_reset(cfg, now=None):
+    """When the collage last started over (with "collage_span": "daily")."""
+    now = now or dt.datetime.now()
+    try:
+        at = dt.datetime.strptime(cfg["collage_reset"], "%H:%M").time()
+    except (ValueError, TypeError):
+        at = dt.time()
+    reset = dt.datetime.combine(now.date(), at)
+    return reset if reset <= now else reset - dt.timedelta(days=1)
+
+
+def collage_birds(cfg, now=None):
+    """(the birds that belong in the collage now, newest first; which time that is, in words).
+    After a daily reset the day before stays until the first bird is heard, so there's always something to show."""
+    now = now or dt.datetime.now()
+    if cfg["collage_span"] != "daily":
+        hours = cfg["collage_hours"]
+        return (collage_species(cfg, now - dt.timedelta(hours=hours)),
+                "in the last hour" if hours == 1 else f"in {hours} hours" if hours < 48 else f"in {hours // 24} days")
+    reset = last_reset(cfg, now)
+    at = "midnight" if not (reset.hour or reset.minute) else "noon" if (reset.hour, reset.minute) == (12, 0) \
+        else nice_time(reset.strftime("%H:%M:%S"))
+    species = collage_species(cfg, reset)
+    before = [] if species else collage_species(cfg, reset - dt.timedelta(days=1), reset)
+    return (before, f"in the day up to {at}") if before else (species, f"since {at}")
+
+
+def collage_species(cfg, since, until=None):
+    """Birds heard in that time, newest first: (sci, common, detections, last date, last time)."""
+    until = until.strftime("%Y-%m-%d %H:%M:%S") if until else "9999"
     with sqlite3.connect(f"file:{cfg['db_path']}?mode=ro", uri=True, timeout=5) as con:
         rows = con.execute(
             "SELECT Sci_Name, Com_Name, COUNT(*), MAX(Date || ' ' || Time) AS last FROM detections "
-            "WHERE Date >= ? AND Date || ' ' || Time >= ? AND Confidence >= ? GROUP BY Sci_Name ORDER BY last DESC",
-            (since.strftime("%Y-%m-%d"), since.strftime("%Y-%m-%d %H:%M:%S"), cfg["min_confidence"])).fetchall()
+            "WHERE Date >= ? AND Date || ' ' || Time >= ? AND Date || ' ' || Time < ? AND Confidence >= ? "
+            "GROUP BY Sci_Name ORDER BY last DESC",
+            (since.strftime("%Y-%m-%d"), since.strftime("%Y-%m-%d %H:%M:%S"), until, cfg["min_confidence"])).fetchall()
     ignore = set(cfg["ignore"])
     return [(s, c, n, *last.split(" ", 1)) for s, c, n, last in rows if c not in ignore][:cfg["collage_max"]]
 
@@ -1661,7 +1691,9 @@ class Frame:
     # at once. After a change of the sources or the colours they are made again here, in the background.
     def get_ready(self):
         """Make what's missing. Stops for nothing, but lets go of the Pi between birds."""
-        species = collage_species(dict(self.cfg, collage_max=24))
+        # daily: yesterday's birds too. They are shown until the first one of today, and most come back.
+        hours = 48 if self.cfg["collage_span"] == "daily" else self.cfg["collage_hours"]
+        species = collage_species(dict(self.cfg, collage_max=24), dt.datetime.now() - dt.timedelta(hours=hours))
         cur, keep, todo = self.current, set(), []
         for sci, common, *_ in species:
             photo = self.src.picture(sci, common)
@@ -1713,9 +1745,9 @@ class Frame:
         heard: the bird that was just heard; it gets a different picture."""
         import collage
         with self.draw_lock:
-            t0, species = time.time(), collage_species(self.cfg)
+            t0, (species, span) = time.time(), collage_birds(self.cfg)
             if not species:
-                self.note = f"No birds heard in the last {self.cfg['collage_hours']} hours, so there's no collage to show."
+                self.note = f"No birds heard {span}, so there's no collage to show."
                 log.info(self.note)
                 return
             log.info("making a collage of %d birds: %s", len(species), ", ".join(c or s for s, c, *_ in species))
@@ -1738,10 +1770,9 @@ class Frame:
                 return
             with self.work:
                 stage("arranging the collage")
-                t1, hours = time.time(), self.cfg["collage_hours"]
-                span = f"{hours} hours" if hours < 48 else f"{hours // 24} days"
+                t1 = time.time()
                 latest = f"Latest: {species[0][1] or species[0][0]}, {nice_time(species[0][4])}"
-                page = collage.render(birds, self.cfg, f"{latest}  \u00b7  {len(birds)} bird{'s' * (len(birds) > 1)} in {span}")
+                page = collage.render(birds, self.cfg, f"{latest}  \u00b7  {len(birds)} bird{'s' * (len(birds) > 1)} {span}")
                 log.info("collage arranged and drawn in %.1fs (%.1fs in all); %s", time.time() - t1, time.time() - t0, memory_text())
             self.panel.show(page)
             sci, common, n, date, t = species[0]

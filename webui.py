@@ -135,14 +135,17 @@ class Api:
 
     def collage(self, req):
         """Birds for the collage page. Those without a picture yet are asked for one by one (collage_pick)."""
-        cfg = dict(self.f.cfg, collage_hours=max(1, int(req.get("hours", 24))), collage_max=min(40, int(req.get("max", 24))))
+        cfg = dict(self.f.cfg, collage_max=min(40, int(req.get("max", 24))))
+        if req.get("hours"):                     # otherwise the same time as on the frame
+            cfg.update(collage_span="rolling", collage_hours=max(1, int(req["hours"])))
+        species, span = bf.collage_birds(cfg)
         now, birds = self.src.state["picture"], []
-        for sci, common, n, date, t in bf.collage_species(cfg):
+        for sci, common, n, date, t in species:
             pic = self.picked.get(sci)
             if pic and (now.get(sci) != pic["id"] or pic["id"] in self.src.state["blocked"]):
                 pic = None                       # hidden, or the frame has chosen another one
             birds.append({"sci": sci, "common": common, "count": n, "date": date, "time": t, "pic": pic})
-        return {"ok": True, "birds": birds, "title": cfg.get("stats_title") or "Backyard birds"}
+        return {"ok": True, "birds": birds, "span": span, "title": cfg.get("stats_title") or "Backyard birds"}
 
     def collage_pick(self, req):
         """Cut out a bird's current picture (the same one as on the frame) for the collage page, or choose another one."""
@@ -285,6 +288,9 @@ def clean_settings(s):
         d = bf.DEFAULTS[k]
         if k == "source_shares":
             out[k] = {s: min(100, max(0, int(float(v[s])))) for s in bf.SOURCES if s in v} if isinstance(v, dict) else d
+        elif k == "collage_reset":
+            if re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)):
+                out[k] = v
         elif isinstance(d, dict):
             out[k] = {str(a): b for a, b in v.items()} if isinstance(v, dict) else d
         elif isinstance(d, bool):
