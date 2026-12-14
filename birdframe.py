@@ -46,7 +46,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 HERE = pathlib.Path(__file__).resolve().parent
 log = logging.getLogger("birdframe")
-VERSION = "5.6"
+VERSION = "5.6.1"
 
 DEFAULTS = {
     "display": "auto",               # auto | inky | waveshare | none
@@ -2076,6 +2076,8 @@ def self_check():
     cfg = load_config()
     page = compose(None, "Cyanocitta cristata", "Blue Jay", "7:42 AM", "", cfg)
     assert page.size == layout(cfg)[:2] and "</html>" in webui.PAGE
+    ids = re.findall(r'\bid="([\w-]+)"', webui.PAGE)
+    assert len(ids) == len(set(ids)), "two things on the web page have the same id"
     print(f"bird frame {VERSION} is ready to run")
 
 

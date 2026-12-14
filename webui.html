@@ -771,8 +771,8 @@ const G=[
   ["ignore","lines","Never show these (one name per line, as BirdNET-Pi writes them)"]]},
  {tab:"settings",t:"This web page",k:[
   ["webui_password","password","Password for this page (blank = none)",null,null,null,null,"Any user name works. Takes effect right away."]]},
- {tab:"settings",t:"Updates",k:[],extra:`<p id="up-text" style="margin:0 0 10px">Looking for updates…</p>
-  <div class="row"><button class="b s" id="up-go" style="display:none">Update now</button><button class="b" id="up-check">Check for updates</button><button class="b" id="up-undo" style="display:none"></button></div>
+ {tab:"settings",t:"Updates",k:[],extra:`<p id="upd-text" style="margin:0 0 10px">Looking for updates…</p>
+  <div class="row"><button class="b s" id="upd-go" style="display:none">Update now</button><button class="b" id="upd-check">Check for updates</button><button class="b" id="upd-undo" style="display:none"></button></div>
   <p class="small muted" style="margin:10px 0 0">Your settings, favourites and photos stay as they are. If a new version doesn't work, the frame goes back to the one before by itself.</p>`}];
 let SET=null;
 const FORM={adjust:{id:"adj",built:false},settings:{id:"set",built:false}};
@@ -786,8 +786,8 @@ function buildForm(tab){
   groups.forEach(g=>g.k.forEach(([k,type,,a,b,c,fmt])=>{
     if(type==="range"||type==="minutes"){const el=$("f_"+k);el.oninput=()=>{$("v_"+k).textContent=show(k,type,el.value,fmt);dirty(tab)}}
     else document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>el.oninput=()=>dirty(tab))}));
-  if(tab==="settings"){spanFields();$("f_collage_span").addEventListener("input",spanFields);drawSources();$("up-check").onclick=()=>upCheck(true);$("up-go").onclick=()=>upRun("install");
-    $("up-undo").onclick=()=>{if(confirm("Go back to the version before the last update?"))upRun("undo")};UP.going?upShow({going:true}):upCheck()}
+  if(tab==="settings"){spanFields();$("f_collage_span").addEventListener("input",spanFields);drawSources();$("upd-check").onclick=()=>upCheck(true);$("upd-go").onclick=()=>upRun("install");
+    $("upd-undo").onclick=()=>{if(confirm("Go back to the version before the last update?"))upRun("undo")};UP.going?upShow({going:true}):upCheck()}
   const c=$("clr");if(c&&tab==="adjust")c.onclick=async()=>{const r=await api("/api/clear_skipped",{});flash("adj-msg",r.ok?"Skipped photos will be checked again with the current settings.":r.reason,r.ok)};
 }
 function show(k,type,v,fmt){v=+v;if(type==="minutes")return v+" min";return fmt?fmt(v):(Math.round(v*100)/100)}
@@ -811,10 +811,10 @@ function spanFields(){const daily=$("f_collage_span").value==="daily";
 /* updates from GitHub */
 const UP={going:false};
 function upShow(r){
-  const t=$("up-text"),l=r.last,busy=r.going||r.step;if(!t)return;
-  $("up-go").style.display=r.newer&&!busy?"":"none";$("up-check").style.display=busy?"none":"";
-  $("up-undo").style.display=r.undo&&!busy?"":"none";$("up-undo").textContent="Go back to "+(r.undo||"");
-  if(r.newer)$("up-go").textContent=r.version===r.mine?"Update now":"Update to "+r.version;
+  const t=$("upd-text"),l=r.last,busy=r.going||r.step;if(!t)return;
+  $("upd-go").style.display=r.newer&&!busy?"":"none";$("upd-check").style.display=busy?"none":"";
+  $("upd-undo").style.display=r.undo&&!busy?"":"none";$("upd-undo").textContent="Go back to "+(r.undo||"");
+  if(r.newer)$("upd-go").textContent=r.version===r.mine?"Update now":"Update to "+r.version;
   if(busy){t.innerHTML=`<span class="spin"></span>${esc(r.step&&r.step!=="starting"?r.step[0].toUpperCase()+r.step.slice(1):"Starting the update")}… Please leave the frame plugged in.`;return}
   const s=[`This frame runs version ${r.mine||"?"}.`];
   if(r.error)s.push(r.error);
@@ -824,7 +824,7 @@ function upShow(r){
   else if(r.ahead)s.push("That's newer than the one on GitHub.");
   else if(r.version)s.push("That's the latest one.");
   t.textContent=s.join(" ")}
-async function upCheck(now){if(now)$("up-text").textContent="Looking for updates…";const r=await api("/api/update_check",{now});if(r.step)upFollow();else upShow(r)}
+async function upCheck(now){if(now)$("upd-text").textContent="Looking for updates…";const r=await api("/api/update_check",{now});if(r.step)upFollow();else upShow(r)}
 async function upRun(what){const r=await api("/api/update_"+what,{});if(!r.ok){upShow(r);return}upFollow()}
 async function upFollow(){                         // until the new version answers, or it says what went wrong
   if(UP.going)return;UP.going=true;upShow({going:true});let gone=false,last="";const t0=Date.now();
